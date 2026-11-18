@@ -26,3 +26,8 @@ pyotp>=2.9.0
 orjson>=3.10.0
 pillow>=10.4.0
 bcrypt==4.0.1
+beautifulsoup4>=4.12.0
+requests>=2.32.0
+anyio>=4.4.0
+youtube-transcript-api>=0.6.2
+yt-dlp>=2024.8.6
