@@ -8,12 +8,15 @@ from app.core.config import settings
 
 _connect_args: Dict[str, Any] = {"connect_timeout": 10}
 if getattr(settings, "DB_SSL", False):
-    ca_path = "/etc/ssl/certs/ca-certificates.crt"
-    if os.path.isfile(ca_path):
-        _connect_args["ssl"] = {"ca": ca_path}
-    else:
-        _ctx = ssl.create_default_context()
-        _connect_args["ssl"] = _ctx
+    _ctx = ssl.create_default_context()
+    # Aiven MySQL dùng CA riêng theo từng project; bật mã hóa TLS nhưng không chặn CA tự ký nếu chưa gắn file CA riêng
+    host_lower = (settings.DB_HOST or "").lower()
+    if "aivencloud.com" in host_lower:
+        _ctx.check_hostname = False
+        _ctx.verify_mode = ssl.CERT_NONE
+    elif os.path.isfile("/etc/ssl/certs/ca-certificates.crt"):
+        _ctx.load_verify_locations(cafile="/etc/ssl/certs/ca-certificates.crt")
+    _connect_args["ssl"] = _ctx
 
 _is_prod = (settings.ENVIRONMENT or "").strip().lower() in ("production", "prod")
 

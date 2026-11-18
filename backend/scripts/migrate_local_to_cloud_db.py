@@ -42,6 +42,9 @@ def build_target_engine(raw_url: str):
 
     uri = f"mysql+pymysql://{quote_plus(user)}:{quote_plus(pwd)}@{host}:{port}/{db_name}?charset=utf8mb4"
     ctx = ssl.create_default_context()
+    if "aivencloud.com" in host.lower():
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
     return create_engine(uri, connect_args={"ssl": ctx, "connect_timeout": 15})
 
 
