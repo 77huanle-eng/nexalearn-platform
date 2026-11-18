@@ -1,0 +1,640 @@
+{
+  "name": "NexaLearn Claude Master AI Hub (Unified 5-Action Gateway & FinOps)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "claude-ai-hub",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        140,
+        420
+      ],
+      "id": "hub-01-webhook-trigger",
+      "name": "Webhook: Claude AI Hub",
+      "webhookId": "claude-ai-hub"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first();\nconst json = item.json || {};\nconst headers = json.headers || {};\nconst body = json.body || json;\n\nconst sigHeader = headers['x-n8n-signature'] || headers['X-N8N-Signature'] || '';\nconst secret = ($env && $env.N8N_WEBHOOK_SECRET) ? $env.N8N_WEBHOOK_SECRET : '';\n\nif (!sigHeader) {\n  throw new Error('Missing X-N8N-Signature header');\n}\n\nconst rawPayload = (item.binary && item.binary.data && item.binary.data.data)\n  ? Buffer.from(item.binary.data.data, 'base64')\n  : Buffer.from(JSON.stringify(body), 'utf8');\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(rawPayload).digest('hex');\nconst a = Buffer.from(String(sigHeader));\nconst b = Buffer.from(expected);\nlet signatureVerified = false;\nif (a.length === b.length && crypto.timingSafeEqual(a, b)) {\n  signatureVerified = true;\n} else {\n  const fallbackExpected = 'sha256=' + crypto.createHmac('sha256', secret).update(JSON.stringify(body)).digest('hex');\n  const fb = Buffer.from(fallbackExpected);\n  if (a.length === fb.length && crypto.timingSafeEqual(a, fb)) {\n    signatureVerified = true;\n  } else {\n    throw new Error('Invalid X-N8N-Signature HMAC-SHA256');\n  }\n}\n\nreturn [{\n  json: {\n    headers,\n    body: {\n      action: body.action || '',\n      payload: body.payload || {},\n      user_id: body.user_id ?? null,\n      async_mode: Boolean(body.async_mode),\n      timestamp: body.timestamp || new Date().toISOString()\n    },\n    signature_verified: signatureVerified\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        420
+      ],
+      "id": "hub-02-verify-hmac",
+      "name": "Verify HMAC-SHA256 Signature"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-lesson-factory",
+                    "leftValue": "={{$json.body.action}}",
+                    "rightValue": "lesson_factory",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lesson_factory"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-smart-crawler",
+                    "leftValue": "={{$json.body.action}}",
+                    "rightValue": "smart_crawler",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "smart_crawler"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-thesis-research",
+                    "leftValue": "={{$json.body.action}}",
+                    "rightValue": "thesis_research",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "thesis_research"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-code-review",
+                    "leftValue": "={{$json.body.action}}",
+                    "rightValue": "code_review",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "code_review"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cond-proctor-vision",
+                    "leftValue": "={{$json.body.action}}",
+                    "rightValue": "proctor_vision",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "proctor_vision"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        620,
+        420
+      ],
+      "id": "hub-03-action-switch",
+      "name": "Switch: Route by Action"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://1gw.gwai.cloud/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'claude-haiku-4-5',\n  max_tokens: 2048,\n  temperature: 0.2,\n  system: [{\n    type: 'text',\n    text: 'You are NexaLearn Lesson Factory AI. Return ONLY valid JSON in the requested target_lang (vi=Vietnamese, en=English) with exact keys: summary (string), key_points (array of strings), mindmap_nodes (array of {id, label, children}), flashcards (array of {id, front, back, difficulty}), bilingual_subtitles (array of {time, en, vi}). No markdown fences outside JSON.',\n    cache_control: { type: 'ephemeral' }\n  }],\n  messages: [{\n    role: 'user',\n    content: 'Target Language: ' + ($json.body.payload.target_lang || 'vi') + '\\nLesson ID: ' + ($json.body.payload.lesson_id || '') + '\\nTitle: ' + ($json.body.payload.title || 'Untitled') + '\\n\\nContent/Transcript:\\n' + String($json.body.payload.content || $json.body.payload.transcript || '').slice(0, 8000)\n  }]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        100
+      ],
+      "id": "hub-04-lesson-factory",
+      "name": "Anthropic Haiku: lesson_factory",
+      "credentials": {
+        "anthropicApi": {
+          "id": "anthropic-master-cred",
+          "name": "Anthropic Master API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://r.jina.ai/{{$json.body.payload.target_url}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "text/plain"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        260
+      ],
+      "id": "hub-05a-jina-reader",
+      "name": "Jina Reader: Clean Markdown",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://1gw.gwai.cloud/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'claude-haiku-4-5',\n  max_tokens: 3072,\n  temperature: 0.2,\n  system: [{\n    type: 'text',\n    text: 'You are NexaLearn Smart Crawler Structurer. Return ONLY valid JSON matching the 6 MySQL tables (courses, course_modules, lessons, video_assets, video_subtitles, interview_questions) plus compatibility keys: course_title, category, level, summary, lesson_content_markdown, youtube_embed_url, github_repo_url, courses (object), course_modules (array), lessons (array), video_assets (array), video_subtitles (array), interview_questions (array of {question, expected_key_points, difficulty}).',\n    cache_control: { type: 'ephemeral' }\n  }],\n  messages: [{\n    role: 'user',\n    content: 'Target URL: ' + ($('Verify HMAC-SHA256 Signature').first().json.body.payload.target_url || '') + '\\nTopic Hint: ' + ($('Verify HMAC-SHA256 Signature').first().json.body.payload.topic_hint || 'Software & AI Engineering') + '\\n\\nClean Markdown from Jina Reader:\\n' + String($json.data || $json.body || JSON.stringify($json)).slice(0, 9000)\n  }]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        260
+      ],
+      "id": "hub-05b-smart-crawler",
+      "name": "Anthropic Haiku: smart_crawler",
+      "credentials": {
+        "anthropicApi": {
+          "id": "anthropic-master-cred",
+          "name": "Anthropic Master API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.semanticscholar.org/graph/v1/paper/search?query={{encodeURIComponent($json.body.payload.topic)}}&limit=5&fields=title,authors,year,abstract,url,citationCount",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        420
+      ],
+      "id": "hub-06a-semantic-scholar",
+      "name": "Semantic Scholar: Paper Search",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://1gw.gwai.cloud/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'claude-sonnet-4-6',\n  max_tokens: 4096,\n  temperature: 0.3,\n  system: [{\n    type: 'text',\n    text: 'You are NexaLearn Academic Thesis Co-Pilot. Using ONLY verified papers supplied from Semantic Scholar, return ONLY valid JSON with keys: topic (string), field (string), papers (array of {title, authors, year, abstract, url, citationCount}), outline (array of {chapter, title, sections}), chapter_markdown (string with inline citations [Author, Year]), references (array of formatted APA/IEEE strings).',\n    cache_control: { type: 'ephemeral' }\n  }],\n  messages: [{\n    role: 'user',\n    content: 'Topic: ' + ($('Verify HMAC-SHA256 Signature').first().json.body.payload.topic || '') + '\\nField: ' + ($('Verify HMAC-SHA256 Signature').first().json.body.payload.field || 'Khoa học Máy tính') + '\\nTask: ' + ($('Verify HMAC-SHA256 Signature').first().json.body.payload.task || 'outline_and_chapter') + '\\nChapter Title: ' + ($('Verify HMAC-SHA256 Signature').first().json.body.payload.chapter_title || '') + '\\nUser Notes: ' + ($('Verify HMAC-SHA256 Signature').first().json.body.payload.user_notes || 'Không có') + '\\n\\nSemantic Scholar Results:\\n' + JSON.stringify($json.data || []).slice(0, 10000)\n  }]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        420
+      ],
+      "id": "hub-06b-thesis-research",
+      "name": "Anthropic Sonnet: thesis_research",
+      "credentials": {
+        "anthropicApi": {
+          "id": "anthropic-master-cred",
+          "name": "Anthropic Master API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://1gw.gwai.cloud/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'claude-sonnet-4-6',\n  max_tokens: 3072,\n  temperature: 0.1,\n  system: [{\n    type: 'text',\n    text: 'You are NexaLearn Principal Code Reviewer. Repair bugs, compute real Big-O time and space complexity, and score probability (0-100) that the code was AI-generated. Return ONLY valid JSON with keys: fixed_code (string), explanation (string), time_complexity (string), space_complexity (string), ai_probability (number 0-100), signals (array of strings).',\n    cache_control: { type: 'ephemeral' }\n  }],\n  messages: [{\n    role: 'user',\n    content: 'Task: ' + ($json.body.payload.task || 'autofix') + '\\nLanguage: ' + ($json.body.payload.language || 'python') + '\\nProblem: ' + ($json.body.payload.problem_title || '') + '\\n\\nCode:\\n' + String($json.body.payload.code || '').slice(0, 12000)\n  }]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        580
+      ],
+      "id": "hub-07-code-review",
+      "name": "Anthropic Sonnet: code_review",
+      "credentials": {
+        "anthropicApi": {
+          "id": "anthropic-master-cred",
+          "name": "Anthropic Master API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://1gw.gwai.cloud/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'claude-haiku-4-5',\n  max_tokens: 1024,\n  temperature: 0.1,\n  system: [{\n    type: 'text',\n    text: 'You are NexaLearn Exam Proctor Vision AI. Inspect the webcam frame for exam integrity violations: multiple_people, phone_usage, looking_away, or missing_person. Return ONLY valid JSON with keys: verdict (\"PASS\" | \"WARNING\" | \"VIOLATION\"), violation_detected (boolean), violation_type (string), confidence (number 0-1), details (string), face_count (number), phone_detected (boolean), looking_away (boolean).',\n    cache_control: { type: 'ephemeral' }\n  }],\n  messages: [{\n    role: 'user',\n    content: [\n      {\n        type: 'image',\n        source: {\n          type: 'base64',\n          media_type: $json.body.payload.image_media_type || 'image/jpeg',\n          data: String($json.body.payload.image_base64 || '').replace(/^data:image\\/[a-zA-Z0-9+.-]+;base64,/, '')\n        }\n      },\n      {\n        type: 'text',\n        text: 'Analyze this webcam frame for quiz_id=' + ($json.body.payload.quiz_id || 0) + ', client_warning_type=' + ($json.body.payload.warning_type || 'PERIODIC_CHECK') + '. Check for multiple people, phone usage, looking away, or missing person.'\n      }\n    ]\n  }]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        740
+      ],
+      "id": "hub-08-proctor-vision",
+      "name": "Anthropic Haiku Vision: proctor_vision",
+      "credentials": {
+        "anthropicApi": {
+          "id": "anthropic-master-cred",
+          "name": "Anthropic Master API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json || {};\nconst verified = $('Verify HMAC-SHA256 Signature').first().json || {};\nconst action = (verified.body && verified.body.action) ? verified.body.action : 'unknown';\n\nconst usage = item.usage || {};\nconst inputTokens = Number(usage.input_tokens || 0);\nconst outputTokens = Number(usage.output_tokens || 0);\nconst cacheCreateTokens = Number(usage.cache_creation_input_tokens || 0);\nconst cacheReadTokens = Number(usage.cache_read_input_tokens || 0);\nconst model = String(item.model || (action === 'thesis_research' || action === 'code_review' ? 'claude-sonnet-4-6' : 'claude-haiku-4-5'));\n\n// FinOps pricing (USD per 1M tokens) including prompt caching\nconst isSonnet = model.toLowerCase().includes('sonnet');\nconst inputRatePerMillion = isSonnet ? 3.00 : 0.80;\nconst outputRatePerMillion = isSonnet ? 15.00 : 4.00;\nconst estimatedCostUsd = Number((\n  ((inputTokens * inputRatePerMillion) +\n   (cacheCreateTokens * inputRatePerMillion * 1.25) +\n   (cacheReadTokens * inputRatePerMillion * 0.10) +\n   (outputTokens * outputRatePerMillion)) / 1000000\n).toFixed(6));\n\nlet rawText = '';\nif (Array.isArray(item.content) && item.content.length > 0) {\n  rawText = item.content.map(c => c.text || '').join('\\n').trim();\n} else if (typeof item.text === 'string') {\n  rawText = item.text.trim();\n}\n\nlet parsedData = item;\nlet parseSuccess = true;\nlet parseError = null;\nif (rawText) {\n  let cleaned = rawText;\n  const fenceMatch = cleaned.match(/```(?:json)?\\s*([\\s\\S]*?)```/i);\n  if (fenceMatch && fenceMatch[1]) {\n    cleaned = fenceMatch[1].trim();\n  }\n  try {\n    parsedData = JSON.parse(cleaned);\n  } catch (e) {\n    const braceMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n    if (braceMatch) {\n      try {\n        parsedData = JSON.parse(braceMatch[0]);\n      } catch (e2) {\n        parseSuccess = false;\n        parseError = 'Invalid JSON from Claude response';\n        parsedData = { raw_text: rawText };\n      }\n    } else {\n      parseSuccess = false;\n      parseError = 'Invalid JSON from Claude response';\n      parsedData = { raw_text: rawText };\n    }\n  }\n}\n\nreturn [{\n  json: {\n    success: parseSuccess,\n    error: parseError,\n    action,\n    data: parsedData,\n    finops_telemetry: {\n      provider: 'Anthropic',\n      model,\n      input_tokens: inputTokens,\n      output_tokens: outputTokens,\n      estimated_cost_usd: estimatedCostUsd,\n      pricing_tier: isSonnet ? 'reasoning' : 'fast',\n      cache_creation_input_tokens: cacheCreateTokens,\n      cache_read_input_tokens: cacheReadTokens,\n      timestamp: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        420
+      ],
+      "id": "hub-09-finops-telemetry",
+      "name": "finops_telemetry"
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1660,
+        420
+      ],
+      "id": "hub-10-respond-webhook",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, action: $json.body ? $json.body.action : 'unknown', error: 'Unsupported AI action', data: null, finops_telemetry: null }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        900
+      ],
+      "id": "hub-11-respond-unsupported",
+      "name": "Respond Unsupported Action"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook: Claude AI Hub": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC-SHA256 Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC-SHA256 Signature": {
+      "main": [
+        [
+          {
+            "node": "Switch: Route by Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch: Route by Action": {
+      "main": [
+        [
+          {
+            "node": "Anthropic Haiku: lesson_factory",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Jina Reader: Clean Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Semantic Scholar: Paper Search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Anthropic Sonnet: code_review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Anthropic Haiku Vision: proctor_vision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Unsupported Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Haiku: lesson_factory": {
+      "main": [
+        [
+          {
+            "node": "finops_telemetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jina Reader: Clean Markdown": {
+      "main": [
+        [
+          {
+            "node": "Anthropic Haiku: smart_crawler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Haiku: smart_crawler": {
+      "main": [
+        [
+          {
+            "node": "finops_telemetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Semantic Scholar: Paper Search": {
+      "main": [
+        [
+          {
+            "node": "Anthropic Sonnet: thesis_research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Sonnet: thesis_research": {
+      "main": [
+        [
+          {
+            "node": "finops_telemetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Sonnet: code_review": {
+      "main": [
+        [
+          {
+            "node": "finops_telemetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Haiku Vision: proctor_vision": {
+      "main": [
+        [
+          {
+            "node": "finops_telemetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "finops_telemetry": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "c8d9e0f1-2345-4a6b-9c7d-8e9f0a1b2c3d",
+  "meta": {
+    "instanceId": "f167a3fd10ea269077a75c8af2e28893c5d4437c369f13bf0f200e446bb79f35"
+  },
+  "nodeGroups": [],
+  "tags": [
+    {
+      "name": "claude-ai-hub"
+    },
+    {
+      "name": "finops"
+    }
+  ]
+}

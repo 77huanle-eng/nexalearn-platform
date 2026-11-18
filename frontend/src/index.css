@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --nexa-bg: #080D1C;
+    --nexa-bg-secondary: #10182B;
+    --nexa-surface: #16213A;
+    --nexa-orange: #FF6A00;
+    --nexa-orange-hover: #EA580C;
+    --nexa-orange-light: #FF9D1E;
+    --nexa-text: #F8FAFC;
+    --nexa-text-muted: #AAB5C8;
+    --nexa-border: #27334B;
+
+    /* Legacy compatibility aliases mapped to NexaLearn tokens */
+    --coursera-blue: #FF6A00;
+    --coursera-blue-hover: #EA580C;
+    --coursera-dark: #080D1C;
+    --coursera-gray-bg: #10182B;
+    --coursera-border: #27334B;
+  }
+
+  body {
+    @apply min-h-screen bg-[#080D1C] text-[#F8FAFC] font-sans selection:bg-[#FF6A00] selection:text-white antialiased;
+    font-family: 'Inter', 'Noto Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Hỗ trợ Safe Area cho tai thỏ / Dynamic Island trên iOS & chế độ App toàn màn hình */
+.pwa-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pwa-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media all and (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* NexaLearn style buttons and elements */
+.nexa-btn-primary,
+.coursera-btn-primary {
+  background-color: #FF6A00;
+  color: #ffffff;
+  font-weight: 600;
+  transition: all 0.2s ease-in-out;
+}
+.nexa-btn-primary:hover,
+.coursera-btn-primary:hover {
+  background-color: #EA580C;
+}
+
+.nexa-card,
+.coursera-card {
+  border: 1px solid #27334B;
+  border-radius: 12px;
+  background-color: #10182B;
+  color: #F8FAFC;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.nexa-card:hover,
+.coursera-card:hover {
+  transform: translateY(-2px);
+  border-color: #FF6A00;
+  box-shadow: 0 8px 24px rgba(255, 106, 0, 0.12);
+}
+
+/* Thin custom scrollbar for IT Coder tag cloud & code editors */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(16, 24, 43, 0.5);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 106, 0, 0.4);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 106, 0, 0.8);
+}
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 106, 0, 0.4) transparent;
+}
+
+

@@ -1,0 +1,50 @@
+# Environment & Secrets (NEVER commit real keys!)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+secrets.env
+*.pem
+*.key
+*.p8
+*.p12
+*.cert
+
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+backend/venv/
+*.egg-info/
+.pytest_cache/
+
+# Node / Frontend Build
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+*.log
+npm-debug.log*
+
+# Local Runtime Data, Databases & Scratch Files
+storage/
+backend/storage/
+scratch/
+*.sqlite
+*.sqlite3
+*.db
+.n8n/
+Untitled-*.n8n
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

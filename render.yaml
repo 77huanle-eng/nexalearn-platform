@@ -1,0 +1,46 @@
+# Render.com Free Blueprint — Deploy Full-Stack NexaLearn (React PWA + FastAPI + WebSocket + Code Sandbox)
+services:
+  - type: web
+    name: nexalearn-platform
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "False"
+      - key: DB_SSL
+        value: "true"
+      - key: PREFER_DIRECT_LLM
+        value: "True"
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_BASE_URL
+        value: https://1gw.gwai.cloud
+      - key: ANTHROPIC_FAST_MODEL
+        value: claude-haiku-4-5
+      - key: ANTHROPIC_REASONING_MODEL
+        value: claude-sonnet-4-6
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: FACEBOOK_CLIENT_ID
+        sync: false
+      - key: FACEBOOK_CLIENT_SECRET
+        sync: false
+      - key: SEPAY_API_KEY
+        sync: false
+      - key: SEPAY_BANK
+        value: VPBank
+      - key: SEPAY_ACCOUNT_NUMBER
+        value: "1213102005"
+      - key: SEPAY_ACCOUNT_NAME
+        value: LE TRINH VU HUAN

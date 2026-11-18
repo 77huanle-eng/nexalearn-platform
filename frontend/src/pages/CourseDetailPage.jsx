@@ -1,0 +1,522 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { coursesApi } from '../api/endpoints';
+import { parseFastAPIError } from '../api/axiosClient';
+import { useAppStore } from '../store/useAppStore';
+import { useAgentStore } from '../store/useAgentStore';
+import { realtimeClient } from '../api/streamClient';
+import {
+  Star,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  PlayCircle,
+  Award,
+  ShieldCheck,
+  Users,
+  ArrowRight,
+  Sparkles,
+  ShoppingCart,
+  Check,
+  Lock,
+} from 'lucide-react';
+
+export default function CourseDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { addToast, isAuthenticated, openAuthModal, cart = [], addToCart } = useAppStore();
+
+  const [course, setCourse] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [expandedModules, setExpandedModules] = useState({});
+  const [isEnrolled, setIsEnrolled] = useState(false);
+
+  useEffect(() => {
+    fetchCourseDetail();
+  }, [id, isAuthenticated]);
+
+  useEffect(() => {
+    const handleRefresh = (payload) => {
+      const changedId = payload?.course_id ?? payload?.id;
+      if (!changedId || String(changedId) === String(id)) {
+        fetchCourseDetail();
+      }
+    };
+    const unsubEnroll = realtimeClient.on('ENROLLMENT_UPDATED', handleRefresh);
+    const unsubPaid = realtimeClient.on('ORDER_PAID', handleRefresh);
+    const unsubCatalog = realtimeClient.on('CATALOG_UPDATED', handleRefresh);
+
+    return () => {
+      unsubEnroll();
+      unsubPaid();
+      unsubCatalog();
+    };
+  }, [id]);
+
+  const fetchCourseDetail = async () => {
+    setLoading(true);
+    setIsEnrolled(false);
+    let loadedCourse = null;
+    try {
+      const data = await coursesApi.getCourseDetail(id);
+      if (data && data.title) {
+        loadedCourse = data;
+      }
+    } catch {
+      // Backend not found / 404
+    }
+
+    if (!loadedCourse) {
+      const { discoveredCourses } = useAppStore.getState();
+      const numId = Number(id);
+      loadedCourse = (discoveredCourses || []).find(
+        (c) => c.id === numId || String(c.id) === String(id) || c.slug === id
+      );
+    }
+
+    if (loadedCourse) {
+      setCourse(loadedCourse);
+      if (loadedCourse?.modules?.[0]?.id) {
+        setExpandedModules({ [loadedCourse.modules[0].id]: true });
+      }
+      if (loadedCourse.is_enrolled) {
+        setIsEnrolled(true);
+      } else if (isAuthenticated && loadedCourse.id) {
+        try {
+          const progressRes = await coursesApi.getProgress(loadedCourse.id);
+          if (progressRes?.is_enrolled) {
+            setIsEnrolled(true);
+          }
+        } catch {
+          // User not enrolled or progress unavailable — keep isEnrolled false
+        }
+      }
+    } else {
+      setCourse(null);
+      addToast({
+        type: 'error',
+        title: 'Lỗi nạp khóa học',
+        message: 'Không tìm thấy khóa học này trên hệ thống.',
+      });
+    }
+    setLoading(false);
+  };
+
+  const toggleModule = (modId) => {
+    setExpandedModules((prev) => ({ ...prev, [modId]: !prev[modId] }));
+  };
+
+  const handleEnroll = async () => {
+    if (!isAuthenticated) {
+      openAuthModal('signup');
+      addToast({
+        type: 'info',
+        title: 'Đăng ký tài khoản để học',
+        message: 'Vui lòng đăng nhập hoặc tạo tài khoản để tham gia khóa học.',
+        duration: 3500,
+      });
+      return;
+    }
+    try {
+      await coursesApi.enroll(course?.id || id);
+      setIsEnrolled(true);
+      await Promise.all([
+        useAppStore.getState().fetchEnrolledCourses?.(),
+        useAgentStore.getState().fetchEnrolledCourses?.(),
+      ]);
+      addToast({
+        type: 'success',
+        title: 'Đăng Ký Thành Công',
+        message: 'Bạn đã ghi danh khóa học thành công! Hãy bắt đầu bài học đầu tiên.',
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Không thể ghi danh khóa học',
+        message: parseFastAPIError(err),
+      });
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="py-20 text-center space-y-4">
+        <div className="w-10 h-10 border-4 border-[#FF6A00] border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-sm text-slate-500">Đang tải giáo trình và cấu trúc môn học...</p>
+      </div>
+    );
+  }
+
+  if (!course) {
+    return (
+      <div className="py-20 text-center space-y-4">
+        <p className="text-base font-bold text-slate-700 dark:text-slate-200">
+          Không tìm thấy thông tin khóa học.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate('/catalog')}
+          className="px-5 py-2.5 rounded-xl bg-[#FF6A00] text-white text-xs font-bold cursor-pointer"
+        >
+          Quay lại Danh mục Khóa học
+        </button>
+      </div>
+    );
+  }
+
+  const allLessons = (course?.modules || []).flatMap((m) => m?.lessons || []);
+  const firstLesson = allLessons?.[0] || null;
+  const firstQuizLesson =
+    allLessons.find((l) => (l?.lesson_type || l?.type || '').toLowerCase() === 'quiz') || null;
+  const derivedSkills =
+    Array.isArray(course?.skills) && course.skills.length > 0
+      ? course.skills
+      : [
+        course?.category,
+        course?.level ? `Trình độ ${course.level}` : null,
+        course?.partner,
+        ...(course?.modules || []).slice(0, 4).map((m) => m?.title),
+      ].filter(Boolean);
+
+  return (
+    <div className="space-y-8 pb-16">
+      {/* ==================== 1. DEEP NAVY HEADER BANNER ==================== */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#002661] via-[#003882] to-[#FF6A00] text-white p-8 sm:p-10 shadow-xl">
+        <div className="max-w-4xl space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="px-3 py-1 rounded-full bg-white/15 text-xs font-bold tracking-wider uppercase border border-white/20">
+              {course.partner || course.instructor_name || 'NexaLearn'}
+            </span>
+            {course.rating > 0 ? (
+              <span className="flex items-center gap-1 text-xs text-amber-300 font-semibold">
+                <Star className="w-4 h-4 fill-amber-300" />
+                {course.rating} ({(course.reviews_count || course.total_reviews || 0).toLocaleString()} đánh giá)
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-xs text-blue-200 font-semibold">
+                <Star className="w-4 h-4 text-blue-300" />
+                Mới • Chưa có đánh giá
+              </span>
+            )}
+            <span className="flex items-center gap-1 text-xs text-blue-200">
+              <Users className="w-3.5 h-3.5" />
+              {(course.enrolled_count ?? course.enrollment_count ?? 0).toLocaleString()} học viên đã ghi danh
+            </span>
+          </div>
+
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+            {course.title}
+          </h1>
+
+          <p className="text-sm text-blue-100 font-normal leading-relaxed max-w-3xl">
+            {course.description}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-6 pt-2 text-xs text-blue-100">
+            <div>
+              <span className="text-blue-300 block text-[11px]">Giảng viên phụ trách:</span>
+              <strong className="text-white text-sm">
+                {typeof course.instructor === 'object' ? course.instructor?.name : (course.instructor || course.instructor_name || 'Ban Quản Trị Hệ Thống')}
+              </strong>
+            </div>
+            <div>
+              <span className="text-blue-300 block text-[11px]">Thời lượng dự kiến:</span>
+              <strong className="text-white text-sm">
+                {course.duration || (course.duration_hours ? `${course.duration_hours} giờ học` : '0 giờ học')}
+              </strong>
+            </div>
+            <div>
+              <span className="text-blue-300 block text-[11px]">Xác thực chứng chỉ:</span>
+              <strong className="text-emerald-300 text-sm flex items-center gap-1">
+                <ShieldCheck className="w-4 h-4" /> NIST PQC Verified
+              </strong>
+            </div>
+          </div>
+
+          {/* Pricing & AI Policy Indicator */}
+          <div className="pt-2 flex flex-wrap items-center gap-3">
+            {course.is_free ? (
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold text-sm">
+                <span>Miễn Phí 100%</span>
+                {course.original_price && course.original_price > 0 ? (
+                  <span className="text-xs opacity-75 line-through">{course.original_price.toLocaleString('vi-VN')} ₫</span>
+                ) : null}
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-white font-bold text-sm">
+                <span>Học phí:</span>
+                <span className="text-lg font-black text-amber-400">{(course.price ?? 0).toLocaleString('vi-VN')} ₫</span>
+                {course.original_price && course.original_price > (course.price ?? 0) ? (
+                  <span className="text-xs text-slate-300 line-through">{course.original_price.toLocaleString('vi-VN')} ₫</span>
+                ) : null}
+              </div>
+            )}
+
+            {course.is_ai_course && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-500/30 border border-purple-400/50 text-purple-200 text-xs font-bold">
+                <Sparkles className="w-3.5 h-3.5 text-purple-300" />
+                <span>Khóa học AI: Tiêu thụ {course.token_cost_per_query ?? 0} Token / lần hỏi (Trừ tự động từ ví)</span>
+              </div>
+            )}
+          </div>
+
+          <div className="pt-4 flex flex-wrap items-center gap-4">
+            {isEnrolled ? (
+              <button
+                onClick={() => {
+                  if (firstLesson?.id) {
+                    navigate(`/learn/${firstLesson.id}`);
+                  } else {
+                    addToast({
+                      type: 'info',
+                      title: 'Chưa có bài học',
+                      message: 'Khóa học này hiện chưa có bài học khả dụng.',
+                    });
+                  }
+                }}
+                className="px-8 py-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition shadow-lg flex items-center gap-2 cursor-pointer"
+              >
+                <span>Vào Học Tiếp</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : course.is_free ? (
+              <button
+                onClick={handleEnroll}
+                className="px-8 py-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition shadow-lg flex items-center gap-2 cursor-pointer"
+              >
+                <span>Đăng Ký Học Miễn Phí</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => addToCart(course)}
+                  className={`px-6 py-3.5 rounded-xl border-2 transition-all flex items-center gap-2 cursor-pointer font-bold text-sm ${cart?.some((c) => String(c.id) === String(course.id))
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                      : 'border-white/40 bg-white/10 hover:bg-white/20 text-white backdrop-blur-sm'
+                    }`}
+                >
+                  {cart?.some((c) => String(c.id) === String(course.id)) ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-400 stroke-[2.5]" />
+                      <span>Đã Có Trong Mục Mua Hàng</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="w-4 h-4" />
+                      <span>Thêm Vào Mục Mua Hàng</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    addToCart(course);
+                    navigate('/checkout', {
+                      state: {
+                        course: {
+                          id: course.id,
+                          partner: course.partner || course.instructor_name || 'NexaLearn',
+                          title: course.title,
+                          amount: course.price ?? 0,
+                          original_price: course.original_price ?? 0,
+                          is_ai_course: course.is_ai_course,
+                          token_cost: course.token_cost_per_query ?? 0,
+                          enrollmentCount: (course.enrolled_count ?? 0).toLocaleString(),
+                        },
+                      },
+                    });
+                  }}
+                  className="px-8 py-3.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white font-extrabold text-sm transition shadow-lg flex items-center gap-2 cursor-pointer shadow-orange-500/30"
+                >
+                  <span>Mua Khóa Học Ngay ({course.price ? `${course.price.toLocaleString('vi-VN')} ₫` : 'Miễn Phí'})</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ==================== 2. SYLLABUS & CURRICULUM ==================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Left 2 Cols: Syllabus Accordion */}
+        <div className="lg:col-span-2 space-y-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-[#FF6A00] dark:text-blue-400" />
+              <span>Chương Trình Học Theo Tuần (Syllabus)</span>
+            </h2>
+            <span className="text-xs text-slate-500 font-medium">
+              {course.modules?.length ?? 0} Tuần học chi tiết
+            </span>
+          </div>
+
+          <div className="space-y-3.5">
+            {course.modules?.map((mod, index) => {
+              const isExpanded = !!expandedModules[mod.id];
+              return (
+                <div
+                  key={mod.id}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs transition-colors"
+                >
+                  {/* Module Accordion Header */}
+                  <button
+                    onClick={() => toggleModule(mod.id)}
+                    className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[#FF6A00] dark:text-blue-400 uppercase tracking-wider">
+                          Tuần {index + 1}
+                        </span>
+                        <span className="text-xs text-slate-400">• {mod.duration}</span>
+                        {mod.progress === 100 && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-400 px-2 py-0.5 rounded">
+                            <CheckCircle2 className="w-3 h-3" /> Đã hoàn thành
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                        {mod.title}
+                      </h3>
+                    </div>
+
+                    <div className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                      {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    </div>
+                  </button>
+
+                  {/* Lessons List in Module */}
+                  {isExpanded && (
+                    <div className="px-5 pb-4 pt-1 border-t border-slate-100 dark:border-slate-800/80 divide-y divide-slate-100 dark:divide-slate-800">
+                      {mod.lessons?.map((lesson) => {
+                        const isUnlocked = isEnrolled || Boolean(course.is_free) || Boolean(lesson.is_preview) || Boolean(lesson.is_free);
+                        return (
+                          <div
+                            key={lesson.id}
+                            onClick={() => {
+                              if (!isUnlocked) {
+                                addToast({
+                                  type: 'warning',
+                                  title: 'Bài học có khóa 🔒',
+                                  message: 'Vui lòng đăng ký hoặc mua khóa học để mở khóa toàn bộ bài học và bài kiểm tra.',
+                                  duration: 3500,
+                                });
+                                return;
+                              }
+                              navigate(
+                                (lesson.lesson_type?.toLowerCase() === 'quiz' || lesson.type === 'quiz')
+                                  ? `/quiz/${lesson.id}`
+                                  : `/learn/${lesson.id}`
+                              );
+                            }}
+                            className={`py-3 flex items-center justify-between group cursor-pointer px-2 rounded-lg transition ${isUnlocked
+                                ? 'hover:bg-blue-50/50 dark:hover:bg-slate-800/40'
+                                : 'opacity-75 hover:bg-slate-100/50 dark:hover:bg-slate-800/20'
+                              }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              {lesson.is_completed || lesson.completed ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                              ) : !isUnlocked ? (
+                                <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                              ) : (lesson.lesson_type?.toLowerCase() === 'quiz' || lesson.type === 'quiz') ? (
+                                <Award className="w-4 h-4 text-amber-500 shrink-0" />
+                              ) : (
+                                <PlayCircle className="w-4 h-4 text-[#FF6A00] dark:text-blue-400 shrink-0" />
+                              )}
+                              <div>
+                                <div className="text-xs font-medium text-slate-800 dark:text-slate-200 group-hover:text-[#FF6A00] dark:group-hover:text-blue-400 transition-colors">
+                                  {lesson.title}
+                                </div>
+                                <div className="text-[11px] text-slate-400 capitalize flex items-center gap-2">
+                                  <span>
+                                    {(lesson.lesson_type || lesson.type || 'video').toLowerCase()} •{' '}
+                                    {lesson.duration || (lesson.duration_seconds ? `${Math.round(lesson.duration_seconds / 60)} phút` : '15 phút')}
+                                  </span>
+                                  {!isUnlocked && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1">
+                                      <Lock className="w-2.5 h-2.5" /> Có Khóa
+                                    </span>
+                                  )}
+                                  {(lesson.is_preview || lesson.is_free) && !isEnrolled && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-semibold">
+                                      Học thử Miễn Phí
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              {lesson.score !== undefined && (
+                                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded">
+                                  {lesson.score}%
+                                </span>
+                              )}
+                              <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#FF6A00] group-hover:translate-x-0.5 transition-all" />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right Col: Course Overview Card & Quantum Certificate Info */}
+        <div className="space-y-5">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-xs">
+            <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
+              Kỹ Năng Đạt Được Sau Khóa Học
+            </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {derivedSkills.map((skill) => (
+                <span
+                  key={skill}
+                  className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                >
+                  {skill}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-5 space-y-3">
+            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-sm">
+              <ShieldCheck className="w-5 h-5" />
+              <span>Chứng Chỉ Kháng Lượng Tử NIST PQC</span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Sau khi hoàn thành 100% video và vượt qua các bài thi Quiz với điểm số $\ge 80\%$, bạn sẽ nhận được chứng chỉ số PDF có mã xác thực chữ ký lượng tử Dilithium & mã QR tra cứu toàn cầu.
+            </p>
+            {firstQuizLesson?.id ? (
+              <button
+                onClick={() => navigate(`/quiz/${firstQuizLesson.id}`)}
+                className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Award className="w-4 h-4" />
+                <span>Xem Đề Thi Trắc Nghiệm Cuối Khóa</span>
+              </button>
+            ) : firstLesson?.id ? (
+              <button
+                onClick={() => navigate(`/learn/${firstLesson.id}`)}
+                className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Award className="w-4 h-4" />
+                <span>Bắt Đầu Học Để Mở Đề Thi</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

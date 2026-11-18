@@ -1,0 +1,163 @@
+{
+  "name": "NexaLearn AI Crawler & Ingestion Pipeline (Multi-AI & MySQL Auto Sync)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        220
+      ],
+      "id": "node-1a-manual-trigger",
+      "name": "Node 1a: Manual Trigger (Click Test Workflow)"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-crawler-trigger",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        380
+      ],
+      "id": "node-1b-webhook-trigger",
+      "name": "Node 1b: Webhook Trigger",
+      "webhookId": "ai-crawler-trigger"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/crawler/extract-url",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"url\": \"{{ $json.body?.target_url || $json.target_url || '' }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        420,
+        300
+      ],
+      "id": "node-2-crawler-engine",
+      "name": "Node 2: Crawler Engine (YouTube Transcript / GitHub / Web)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/crawler/crawl-and-sync",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"url\": \"{{ $('Node 2: Crawler Engine (YouTube Transcript / GitHub / Web)').item.json.url }}\",\n  \"topic_hint\": \"{{ $('Node 1b: Webhook Trigger').first().json.body?.topic_hint || $('Node 1b: Webhook Trigger').first().json.topic_hint || 'Software & AI Engineering' }}\",\n  \"auto_save_to_db\": false,\n  \"target_type\": \"{{ $('Node 1b: Webhook Trigger').first().json.body?.target_type || 'course' }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ],
+      "id": "node-3-gemini-ai-analyzer",
+      "name": "Node 3: Gemini 1.5 Deep Knowledge & Question Synthesizer"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Giữ nguyên toàn bộ nội dung AI-generated từ Node 3 và chuẩn hóa schema 6 bảng MySQL\nconst item = $input.first().json;\nconst structured = item.structured_data || item || {};\nconst raw = $('Node 2: Crawler Engine (YouTube Transcript / GitHub / Web)').item.json || {};\n\nconst title = structured.course_title || raw.title || 'Khóa Học Kỹ Thuật Chuyên Sâu';\nconst category = structured.category || 'AI & Machine Learning';\nconst level = structured.level || 'Mid';\nconst summary = structured.summary || structured.description || raw.raw_text_preview || '';\nconst ytMatch = raw.url ? raw.url.match(/(?:v=|\\/|youtu\\.be\\/|embed\\/|shorts\\/)([0-9A-Za-z_-]{11})/) : null;\nconst embedUrl = structured.youtube_embed_url || (ytMatch ? ('https://www.youtube.com/embed/' + ytMatch[1]) : '');\nconst githubUrl = structured.github_repo_url || (raw.url && raw.url.includes('github.com') ? raw.url : '');\nconst lessonMarkdown = structured.lesson_content_markdown || `# ${title}\\n\\n${summary}`;\nconst interviewQuestions = Array.isArray(structured.interview_questions) ? structured.interview_questions : [];\nconst tags = Array.isArray(structured.tags) && structured.tags.length > 0 ? structured.tags : ['AI', 'Engineering'];\n\nreturn [{\n  json: {\n    course_title: title,\n    category: category,\n    level: level,\n    youtube_embed_url: embedUrl,\n    github_repo_url: githubUrl,\n    summary: summary,\n    lesson_content_markdown: lessonMarkdown,\n    interview_questions: interviewQuestions,\n    tags: tags\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        300
+      ],
+      "id": "node-4-schema-enforcer",
+      "name": "Node 4: Data Cleanser & JSON Schema Enforcer"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/crawler/sync-db",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ],
+      "id": "node-5-mysql-sync-api",
+      "name": "Node 5: MySQL Auto-Sync (6 Tables: Courses, Lessons, Videos, Questions)"
+    }
+  ],
+  "connections": {
+    "Node 1a: Manual Trigger (Click Test Workflow)": {
+      "main": [
+        [
+          {
+            "node": "Node 2: Crawler Engine (YouTube Transcript / GitHub / Web)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Node 1b: Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Node 2: Crawler Engine (YouTube Transcript / GitHub / Web)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Node 2: Crawler Engine (YouTube Transcript / GitHub / Web)": {
+      "main": [
+        [
+          {
+            "node": "Node 3: Gemini 1.5 Deep Knowledge & Question Synthesizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Node 3: Gemini 1.5 Deep Knowledge & Question Synthesizer": {
+      "main": [
+        [
+          {
+            "node": "Node 4: Data Cleanser & JSON Schema Enforcer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Node 4: Data Cleanser & JSON Schema Enforcer": {
+      "main": [
+        [
+          {
+            "node": "Node 5: MySQL Auto-Sync (6 Tables: Courses, Lessons, Videos, Questions)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

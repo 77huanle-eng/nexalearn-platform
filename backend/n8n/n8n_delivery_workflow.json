@@ -1,0 +1,124 @@
+{
+  "name": "Coursera AI Agent Delivery & Webhook Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-agent-delivery",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "id": "60a8b79e-4c74-4b5b-86d1-409b626e25dc",
+      "name": "AI Agent Webhook",
+      "webhookId": "ai-agent-delivery"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst headers = raw.headers || {};\nconst secretHeader = headers['x-n8n-secret'] || headers['X-N8N-Secret'] || '';\nconst expectedSecret = ($env && $env.N8N_WEBHOOK_SECRET) ? $env.N8N_WEBHOOK_SECRET : '';\nif (!secretHeader || secretHeader !== expectedSecret) {\n  throw new Error('Unauthorized: missing or invalid X-N8N-Secret header');\n}\n\nconst body = raw.body || raw;\nconst taskId = body.task_id;\nconst recipient = body.recipient_email;\nif (!taskId || !recipient) {\n  throw new Error('Missing required task_id or recipient_email');\n}\nconst goal = body.goal || '';\nconst artifacts = Array.isArray(body.artifacts) ? body.artifacts : [];\n\nconst artifactsHtml = artifacts.length > 0 \n  ? artifacts.map(a => `<li>📄 <b>${a.filename}</b> (${a.type}) - ${Math.round((a.size_bytes || 0) / 1024)} KB</li>`).join('')\n  : '<li>Không có tệp đính kèm trong yêu cầu này.</li>';\n\nconst emailHtml = `\n<div style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;\">\n  <div style=\"text-align: center; margin-bottom: 24px;\">\n    <span style=\"font-size: 28px; font-weight: 900; color: #0056D2; letter-spacing: -1px;\">coursera</span>\n    <span style=\"font-size: 11px; font-weight: 800; background-color: #dbeafe; color: #0056D2; padding: 2px 8px; border-radius: 4px; margin-left: 6px;\">AI AGENT V9</span>\n  </div>\n  <h2 style=\"color: #0f172a; font-size: 20px; font-weight: 700; margin-bottom: 8px;\">Thông Báo Hoàn Thành Nhiệm Vụ #${taskId}</h2>\n  <p style=\"color: #475569; font-size: 14px; line-height: 1.6;\">Xin chào <b>${recipient}</b>,</p>\n  <p style=\"color: #475569; font-size: 14px; line-height: 1.6;\">Hệ thống AI Agent Swarm đã hoàn tất xử lý nhiệm vụ với mục tiêu: <br/><b style=\"color: #0056D2;\">\"${goal}\"</b></p>\n  <div style=\"background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin: 20px 0;\">\n    <h4 style=\"margin: 0 0 10px 0; color: #1e293b; font-size: 14px;\">📦 Danh Sách Tài Liệu / Artifacts Đã Tạo:</h4>\n    <ul style=\"margin: 0; padding-left: 20px; color: #334155; font-size: 13px; line-height: 1.8;\">\n      ${artifactsHtml}\n    </ul>\n  </div>\n  <div style=\"text-align: center; margin-top: 28px;\">\n    <a href=\"http://127.0.0.1:5173/tasks\" style=\"display: inline-block; background-color: #0056D2; color: #ffffff; text-decoration: none; padding: 12px 28px; font-weight: 700; font-size: 14px; border-radius: 10px;\">Xem Kết Quả Nhiệm Vụ →</a>\n  </div>\n  <hr style=\"border: none; border-top: 1px solid #e2e8f0; margin: 28px 0 16px 0;\" />\n  <p style=\"text-align: center; font-size: 11px; color: #94a3b8; margin: 0;\">NexaLearn AI Platform • Tự động hóa bởi n8n Workflow Engine</p>\n</div>\n`;\n\nreturn [{\n  json: {\n    task_id: taskId,\n    recipient_email: recipient,\n    goal: goal,\n    subject: `[NexaLearn AI] Báo Cáo Hoàn Thành Nhiệm Vụ #${taskId}: ${goal.substring(0, 45)}`,\n    html_body: emailHtml,\n    status: 'QUEUED_FOR_CALLBACK',\n    executed_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "id": "71b2d3e4-f5a6-4b7c-8d9e-0123456789ab",
+      "name": "Format Delivery Payload"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nreturn [{\n  json: {\n    ...item,\n    delivery_status: 'SUCCESS',\n    delivery_channel: 'Coursera In-App & Email Gateway',\n    n8n_execution_id: 'n8n-exec-' + Date.now().toString(36)\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ],
+      "id": "82c3e4f5-a6b7-4c8d-9e0f-1234567890bc",
+      "name": "Log Automation Event"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/n8n/callback",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-Secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || '' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"task_id\": {{ $json.task_id }},\n  \"success\": true,\n  \"n8n_execution_id\": \"{{ $json.n8n_execution_id }}\",\n  \"recipient\": \"{{ $json.recipient_email }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        300
+      ],
+      "id": "93d4e5f6-b7c8-4d9e-0f1a-2345678901cd",
+      "name": "Notify FastAPI Backend"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format Delivery Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Delivery Payload": {
+      "main": [
+        [
+          {
+            "node": "Log Automation Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Automation Event": {
+      "main": [
+        [
+          {
+            "node": "Notify FastAPI Backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4a93d905-801f-47fc-ae16-84efff141423",
+  "meta": {
+    "instanceId": "f167a3fd10ea269077a75c8af2e28893c5d4437c369f13bf0f200e446bb79f35"
+  },
+  "nodeGroups": [],
+  "id": "kqyzvAfgETuUHpxK",
+  "tags": []
+}
