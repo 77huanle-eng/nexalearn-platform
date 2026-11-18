@@ -292,12 +292,17 @@ export default function LearningWorkspace() {
         throw new Error('Không tìm thấy dữ liệu bài học.');
       }
     } catch (err) {
-      // Nếu đường dẫn mặc định (/learn/1) không tồn tại trong DB, tự động chuyển sang bài học hợp lệ đầu tiên
+      // Nếu đường dẫn mặc định (/learn/1) không tồn tại trong DB, tự động chuyển sang bài học miễn phí / đã đăng ký đầu tiên
       if (String(lessonId) === '1' || err?.response?.status === 404) {
         try {
-          const coursesRes = await coursesApi.getCourses({ limit: 5 });
-          const list = Array.isArray(coursesRes) ? coursesRes : coursesRes?.data || [];
-          for (const c of list) {
+          const coursesRes = await coursesApi.getCourses({ limit: 30 });
+          const rawList = Array.isArray(coursesRes) ? coursesRes : coursesRes?.data || [];
+          // Ưu tiên khóa đã đăng ký hoặc khóa miễn phí (price === 0) để học viên mở là xem được ngay
+          const prioritized = [
+            ...rawList.filter((c) => c?.is_enrolled || Number(c?.price || 0) === 0),
+            ...rawList.filter((c) => !c?.is_enrolled && Number(c?.price || 0) > 0),
+          ];
+          for (const c of prioritized.slice(0, 8)) {
             const detail = await coursesApi.getCourseDetail(c.id);
             const firstL = (detail?.syllabus || detail?.modules || []).flatMap((m) => m?.lessons || [])[0];
             if (firstL?.id && String(firstL.id) !== String(lessonId)) {

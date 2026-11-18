@@ -661,10 +661,13 @@ if _has_bundled_frontend:
             app.mount(f"/{_sub}", StaticFiles(directory=_sub_path), name=f"frontend-{_sub}")
 
 
+_NO_CACHE_HEADERS = {"Cache-Control": "no-cache, no-store, must-revalidate"}
+
+
 @app.get("/", include_in_schema=False)
 def root():
     if _has_bundled_frontend:
-        return FileResponse(_frontend_index_file)
+        return FileResponse(_frontend_index_file, headers=_NO_CACHE_HEADERS)
     return {
         "project": settings.PROJECT_NAME,
         "docs": "/docs",
@@ -701,5 +704,7 @@ if _has_bundled_frontend:
             return ORJSONResponse({"detail": "Not Found"}, status_code=404)
         candidate = os.path.normpath(os.path.join(_frontend_dist_dir, full_path))
         if candidate.startswith(os.path.normpath(_frontend_dist_dir)) and os.path.isfile(candidate):
+            if os.path.basename(candidate) in ("sw.js", "index.html", "manifest.webmanifest"):
+                return FileResponse(candidate, headers=_NO_CACHE_HEADERS)
             return FileResponse(candidate)
-        return FileResponse(_frontend_index_file)
+        return FileResponse(_frontend_index_file, headers=_NO_CACHE_HEADERS)
