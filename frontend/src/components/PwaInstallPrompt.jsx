@@ -207,13 +207,14 @@ export default function PwaInstallPrompt({ isOpen, onClose, onOpen }) {
     }
   };
 
-  const showMobileBanner = isMobile && !isInstalled && !bannerDismissed && !isOpen;
+  const isFocusedActionRoute = /^\/(courses\/|learn\/|quiz\/|checkout|sandbox)/i.test(location.pathname || '');
+  const showMobileBanner = isMobile && !isInstalled && !bannerDismissed && !isOpen && !isFocusedActionRoute;
 
   return (
     <>
-      {/* 1. Compact Floating Bottom Banner dành riêng cho điện thoại (nằm gọn phía trên Mobile Bottom Nav) */}
+      {/* 1. Compact Floating Bottom Banner dành riêng cho điện thoại (nằm gọn phía trên Mobile Bottom Nav + chừa khoảng cho nút AI Lab) */}
       {showMobileBanner && (
-        <div className="fixed bottom-[72px] left-3 right-3 max-w-[calc(100vw-24px)] mx-auto z-30 md:hidden animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <div className="fixed bottom-[82px] left-3 right-3 max-w-[calc(100vw-24px)] mx-auto z-30 md:hidden animate-in fade-in slide-in-from-bottom-4 duration-300">
           <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-900/95 text-white border border-[#FF6A00]/40 shadow-2xl backdrop-blur-md">
             <img
               src="/icons/icon-192x192.png"
