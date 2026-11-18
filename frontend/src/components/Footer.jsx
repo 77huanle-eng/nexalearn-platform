@@ -13,11 +13,28 @@ export default function Footer() {
   const { t } = useTranslation();
 
   return (
-    <footer className="border-t border-[#27334B] bg-[#080D1C] text-[#AAB5C8] text-xs pt-10 pb-24 md:py-12 mt-12 sm:mt-16 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-        
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8">
+    <footer className="border-t border-[#27334B] bg-[#080D1C] text-[#AAB5C8] text-xs pt-7 pb-28 md:py-12 mt-8 sm:mt-16 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 md:space-y-10">
+
+        {/* Mobile Compact Footer (< md) */}
+        <div className="md:hidden space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <NexaLogo variant="horizontal" size="sm" showSlogan={false} darkSurface />
+            <span className="text-[11px] font-bold text-[#FF6A00]">Learn. Code. Grow.</span>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] font-medium text-slate-300">
+            <Link to="/catalog" className="hover:text-[#FF6A00]">{t('explore')}</Link>
+            <Link to="/degrees" className="hover:text-[#FF6A00]">{t('degrees')}</Link>
+            <Link to="/partners" className="hover:text-[#FF6A00]">Đối tác</Link>
+            <Link to="/sandbox" className="hover:text-[#FF6A00]">Sandbox</Link>
+            <Link to="/mock-interview" className="hover:text-[#FF6A00]">Phỏng vấn AI</Link>
+            <Link to="/forums" className="hover:text-[#FF6A00]">{t('forums')}</Link>
+            <Link to="/help" className="hover:text-[#FF6A00]">{t('helpCenter')}</Link>
+          </div>
+        </div>
+
+        {/* Desktop Main Grid (md+) */}
+        <div className="hidden md:grid md:grid-cols-5 gap-8">
           
           {/* Brand Col */}
           <div className="sm:col-span-2 space-y-4">

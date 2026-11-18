@@ -40,6 +40,7 @@ import NotificationDropdown from './NotificationDropdown';
 import AiCopilotModal from './AiCopilotModal';
 import UserMenuDropdown from './UserMenuDropdown';
 import PwaInstallPrompt, { usePwaInstall } from './PwaInstallPrompt';
+import MobileBottomNav from './MobileBottomNav';
 
 // Supported UI Languages (Chỉ giữ ngôn ngữ bao quát 100% toàn hệ thống)
 const SUPPORTED_LANGUAGES = [
@@ -294,7 +295,7 @@ export default function Layout() {
         }`}
     >
       {/* ==================== 1. TOAST NOTIFICATION CONTAINER ==================== */}
-      <div className="fixed bottom-20 sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 z-50 flex flex-col gap-2 sm:max-w-sm sm:w-full pointer-events-none">
+      <div className="fixed bottom-[76px] sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 z-50 flex flex-col gap-2 sm:max-w-sm sm:w-full pointer-events-none">
         {toasts.map((toast) => (
           <div
             key={toast.id}
@@ -782,7 +783,7 @@ export default function Layout() {
       </aside>
 
       {/* ==================== 3. BODY WITH FULL-WIDTH LAYOUT (NHƯỜNG TOÀN BỘ KHÔNG GIAN CHO NỘI DUNG) ==================== */}
-      <div className="flex-1 flex max-w-[1440px] w-full mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 overflow-x-hidden">
+      <div className="flex-1 flex max-w-[1440px] w-full mx-auto px-3 sm:px-4 md:px-6 lg:px-8 pt-3 sm:pt-6 pb-8 sm:pb-6 overflow-x-hidden">
         {/* Main Content Area - Chiếm 100% chiều ngang màn hình */}
         <main className="flex-1 min-w-0 w-full overflow-x-hidden">
           <Outlet />
@@ -804,6 +805,9 @@ export default function Layout() {
 
       {/* ==================== 6. FOOTER ==================== */}
       <Footer />
+
+      {/* ==================== 7. NATIVE MOBILE BOTTOM TAB BAR (< md) ==================== */}
+      <MobileBottomNav />
     </div>
   );
 }

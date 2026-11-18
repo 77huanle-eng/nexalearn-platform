@@ -9,6 +9,7 @@ import { useAgentStore } from '../store/useAgentStore';
 import { realtimeClient } from '../api/streamClient';
 import { useTranslation } from '../i18n/I18nContext';
 import AgentCurriculumModal from '../components/AgentCurriculumModal';
+import MobileQuickShortcuts from '../components/MobileQuickShortcuts';
 import { SkeletonLoader } from '../components/CommonUI';
 import {
   Star,
@@ -416,27 +417,30 @@ export default function CatalogPage() {
   }, [courses, selectedCategory, searchQuery, sortBy, currentLanguage, normalizeCourses]);
 
   return (
-    <div className="space-y-8 pb-16">
+    <div className="space-y-5 sm:space-y-8 pb-8 sm:pb-16">
+      {/* Mobile App Quick-Shortcuts Strip (< md) */}
+      <MobileQuickShortcuts />
+
       {/* ==================== 1. HERO BENTO BANNER ==================== */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#10182B] border border-[#27334B] text-white p-8 sm:p-12 lg:p-14 shadow-2xl">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#10182B] border border-[#27334B] text-white p-5 sm:p-10 lg:p-14 shadow-2xl">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#FF6A00]/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16213A] text-xs font-bold tracking-wide text-[#FF9D1E] border border-[#27334B] shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-[#FF6A00] animate-pulse" />
-            <span>NexaLearn • Nền tảng học tập công nghệ thế hệ mới</span>
+        <div className="relative z-10 max-w-3xl space-y-3 sm:space-y-4">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 sm:py-1.5 rounded-full bg-[#16213A] text-[11px] sm:text-xs font-bold tracking-wide text-[#FF9D1E] border border-[#27334B] shadow-xs">
+            <Sparkles className="w-3.5 h-3.5 text-[#FF6A00] animate-pulse shrink-0" />
+            <span className="truncate">NexaLearn • Nền tảng học tập công nghệ AI</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
             Learn. Code. <span className="text-[#FF6A00]">Grow.</span>
           </h1>
 
-          <p className="text-sm sm:text-base text-[#AAB5C8] font-normal leading-relaxed max-w-2xl">
+          <p className="text-xs sm:text-base text-[#AAB5C8] font-normal leading-relaxed max-w-2xl">
             Đột phá trải nghiệm học tập lập trình và công nghệ thế hệ mới cùng AI Code Diagnostics, chấm bài tự động Online Judge, phòng lab WebXR 3D và hệ thống chứng chỉ số NIST PQC.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-4">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-2 sm:pt-4">
             <button
               onClick={() => {
                 const firstCourse = displayedCourses[0];
@@ -446,22 +450,22 @@ export default function CatalogPage() {
                   handleHeroScroll();
                 }
               }}
-              className="px-6 py-3 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white font-black text-xs sm:text-sm transition shadow-lg shadow-orange-500/25 flex items-center gap-2 cursor-pointer"
+              className="px-4 sm:px-6 py-3 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white font-black text-xs sm:text-sm transition shadow-lg shadow-orange-500/25 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap active:scale-[0.98]"
             >
               <span>{t('learnNow')}</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
             <button
               onClick={handleHeroCategory}
-              className="px-6 py-3 rounded-xl bg-[#16213A] hover:bg-[#27334B] text-[#F8FAFC] font-bold text-xs sm:text-sm border border-[#27334B] transition cursor-pointer"
+              className="px-4 sm:px-6 py-3 rounded-xl bg-[#16213A] hover:bg-[#27334B] text-[#F8FAFC] font-bold text-xs sm:text-sm border border-[#27334B] transition cursor-pointer whitespace-nowrap active:scale-[0.98]"
             >
-              Chuyên Đề AI Đột Phá
+              Chuyên Đề AI
             </button>
           </div>
         </div>
 
-        <div className="mt-10 pt-6 border-t border-[#27334B] flex flex-wrap items-center gap-6 text-xs text-[#AAB5C8]">
-          <span className="font-bold text-[#F8FAFC] uppercase tracking-wider text-[11px]">
+        <div className="mt-6 sm:mt-10 pt-4 sm:pt-6 border-t border-[#27334B] flex flex-wrap items-center gap-x-4 gap-y-1.5 sm:gap-6 text-[11px] sm:text-xs text-[#AAB5C8]">
+          <span className="font-bold text-[#F8FAFC] uppercase tracking-wider text-[10px] sm:text-[11px] w-full sm:w-auto">
             Đối tác công nghệ & học thuật:
           </span>
           <span className="font-bold tracking-wider opacity-90">Stanford Online</span>
@@ -472,7 +476,7 @@ export default function CatalogPage() {
       </div>
 
       {/* ==================== 1B. STUDENT SMART COURSE SEARCH & ON-DEMAND AI SYNTHESIS ==================== */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#16213A] to-[#1E293B] border border-orange-500/30 text-white p-6 sm:p-8 lg:p-9 shadow-2xl">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#16213A] to-[#1E293B] border border-orange-500/30 text-white p-4 sm:p-8 lg:p-9 shadow-2xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#FF6A00]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -509,7 +513,7 @@ export default function CatalogPage() {
                     setAgentInput(e.target.value);
                     useAppStore.getState().setSearchQuery(e.target.value);
                   }}
-                  placeholder="Nhập môn học hoặc kỹ năng bạn muốn học (VD: Tiếng Anh giao tiếp, Quản trị kinh doanh, Marketing, Thiết kế...)..."
+                  placeholder="Nhập môn học hoặc kỹ năng muốn học..."
                   className="w-full bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none"
                   disabled={isSynthesizing}
                 />

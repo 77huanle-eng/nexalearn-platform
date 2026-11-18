@@ -517,6 +517,72 @@ export default function CourseDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Native Mobile Sticky Enroll / Buy Action Bar (< md, floats right above Bottom Nav) */}
+      <div className="md:hidden fixed bottom-[60px] inset-x-0 z-30 bg-white/95 dark:bg-[#0B1224]/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-3.5 py-2.5 shadow-[0_-6px_20px_rgba(0,0,0,0.08)]">
+        <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              {isEnrolled ? 'Đã sở hữu' : 'Học phí khóa học'}
+            </div>
+            <div className="text-sm font-black text-slate-900 dark:text-white truncate">
+              {isEnrolled
+                ? 'Sẵn sàng học ngay'
+                : course.is_free || !course.price
+                  ? 'Miễn phí 100%'
+                  : `${course.price.toLocaleString('vi-VN')} ₫`}
+            </div>
+          </div>
+
+          {isEnrolled ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (firstLesson?.id) navigate(`/learn/${firstLesson.id}`);
+                else addToast({ type: 'info', title: 'Chưa có bài học', message: 'Khóa học này hiện chưa có bài học khả dụng.' });
+              }}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer"
+            >
+              <span>Vào Học Tiếp</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : course.is_free ? (
+            <button
+              type="button"
+              onClick={handleEnroll}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer"
+            >
+              <span>Đăng Ký Miễn Phí</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                addToCart(course);
+                navigate('/checkout', {
+                  state: {
+                    course: {
+                      id: course.id,
+                      partner: course.partner || course.instructor_name || 'NexaLearn',
+                      title: course.title,
+                      amount: course.price ?? 0,
+                      original_price: course.original_price ?? 0,
+                      is_ai_course: course.is_ai_course,
+                      token_cost: course.token_cost_per_query ?? 0,
+                      enrollmentCount: (course.enrolled_count ?? 0).toLocaleString(),
+                    },
+                  },
+                });
+              }}
+              className="px-5 py-2.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white font-extrabold text-xs shadow-md shadow-orange-500/30 flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer"
+            >
+              <span>Mua Ngay</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -46,6 +46,16 @@
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Chống iOS Safari tự động phóng to màn hình khi chạm vào ô nhập liệu trên điện thoại */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Hỗ trợ Safe Area cho tai thỏ / Dynamic Island trên iOS & chế độ App toàn màn hình */

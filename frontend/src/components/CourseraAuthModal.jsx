@@ -359,13 +359,16 @@ export default function CourseraAuthModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-[2px] flex items-start sm:items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200 overflow-y-auto"
+      className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200 overflow-y-auto"
       onClick={closeAuthModal}
     >
       <div
-        className="relative w-full max-w-[440px] max-h-[92dvh] overflow-y-auto custom-scrollbar bg-[#10182B] rounded-2xl shadow-2xl p-5 sm:p-8 border border-[#27334B] animate-in zoom-in-95 duration-150 my-auto text-left text-[#F8FAFC]"
+        className="relative w-full sm:max-w-[440px] max-h-[92dvh] overflow-y-auto custom-scrollbar bg-[#10182B] rounded-t-3xl sm:rounded-2xl shadow-2xl px-5 pt-3 pb-7 sm:p-8 border-t sm:border border-[#27334B] animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200 sm:my-auto text-left text-[#F8FAFC] pwa-safe-bottom"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Drag Handle */}
+        <div className="sm:hidden w-10 h-1 rounded-full bg-slate-600/80 mx-auto mb-3" />
+
         {/* Close Button */}
         <button
           onClick={closeAuthModal}

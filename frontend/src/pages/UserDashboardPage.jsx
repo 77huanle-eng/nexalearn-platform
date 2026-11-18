@@ -28,6 +28,7 @@ import { calculateStreakAndWeeklyMetrics } from '../utils/streakManager';
 import AnimatedFlame from '../components/AnimatedFlame';
 import TargetCompletionModal from '../components/TargetCompletionModal';
 import ExtensionRequestModal from '../components/ExtensionRequestModal';
+import MobileQuickShortcuts from '../components/MobileQuickShortcuts';
 
 // =========================================================================
 // 1. DATA REPOSITORIES: ONLINE DEGREES & PARTNER METADATA
@@ -531,10 +532,13 @@ export default function UserDashboardPage() {
           TOP BANNER: WELCOME, OVERDUE NOTICE & RESUME LEARNING (SECTION A)
           ========================================================================= */}
       <section className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-10 space-y-4 sm:space-y-0">
+
+          {/* Mobile App Quick-Shortcuts Strip (< md) */}
+          <MobileQuickShortcuts />
 
           {/* 1. Dynamic Greeting & Goal Controls */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-950 text-[#FF6A00] dark:text-blue-400 border border-blue-200 dark:border-blue-900 mb-2">
                 <Sparkles className="w-3.5 h-3.5" />
@@ -1061,9 +1065,9 @@ export default function UserDashboardPage() {
       {/* =========================================================================
           NAVIGATION TABS & CATEGORY QUICK FILTERS (ĐỘNG 100% THEO NGÀNH TRONG CSDL)
           ========================================================================= */}
-      <section className="border-b border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xs sticky top-16 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 overflow-x-auto py-3 no-scrollbar text-xs font-bold">
+      <section className="border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md sticky top-14 sm:top-16 z-30">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2 overflow-x-auto py-2.5 sm:py-3 no-scrollbar text-xs font-bold">
             {[
               { id: 'all', label: 'Tất cả ngành học' },
               ...groupedCategorySections.map((group) => ({
@@ -1075,7 +1079,7 @@ export default function UserDashboardPage() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2 rounded-xl whitespace-nowrap transition cursor-pointer ${activeTab === tab.id
+                className={`px-3.5 sm:px-4 py-2 rounded-xl whitespace-nowrap shrink-0 transition cursor-pointer ${activeTab === tab.id
                   ? 'bg-[#FF6A00] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
@@ -1090,43 +1094,47 @@ export default function UserDashboardPage() {
       {/* =========================================================================
           DYNAMIC CONTENT SECTIONS BY REAL COURSE CATEGORIES (SECTION B)
           ========================================================================= */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-10 sm:space-y-16">
 
         {/* -------------------------------------------------------------------
             ROW 1: KHÓA HỌC MỚI NHẤT & NỔI BẬT (TẤT CẢ NGÀNH)
             ------------------------------------------------------------------- */}
         {activeTab === 'all' && newestCourses.length > 0 && (
-          <section className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-              <div>
-                <div className="text-xs font-bold text-[#FF6A00] dark:text-orange-400 uppercase tracking-wider mb-1">
+          <section className="space-y-3.5 sm:space-y-4">
+            <div className="flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] sm:text-xs font-bold text-[#FF6A00] dark:text-orange-400 uppercase tracking-wider mb-0.5 sm:mb-1">
                   {hasEnrolledCourses ? 'Dựa trên lộ trình học tập của bạn' : 'Khóa học nổi bật'}
                 </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-                  {hasEnrolledCourses ? 'Khóa học mới nhất & Đề xuất cho bạn' : 'Khóa học phổ biến được đề xuất cho bạn'}
+                <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                  {hasEnrolledCourses ? 'Khóa học mới nhất & Đề xuất' : 'Khóa học phổ biến đề xuất'}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <p className="hidden sm:block text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                   Khám phá các khóa học mới nhất vừa được cập nhật trên hệ thống NexaLearn.
                 </p>
               </div>
               <button
                 onClick={() => navigateToCategory('Tất Cả')}
-                className="text-xs font-bold text-[#FF6A00] dark:text-orange-400 hover:underline flex items-center gap-1 self-start sm:self-auto shrink-0 cursor-pointer"
+                className="text-xs font-bold text-[#FF6A00] dark:text-orange-400 hover:underline flex items-center gap-0.5 shrink-0 whitespace-nowrap cursor-pointer"
               >
                 <span>Xem tất cả</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {/* Mobile: Horizontal Swipe Carousel | Tablet/Desktop: 2-4 Col Grid */}
+            <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3.5 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
               {newestCourses.map((course) => (
-                <CourseCard
-                  key={course.id}
-                  course={course}
-                  isBookmarked={bookmarkedIds.has(course.id)}
-                  onToggleBookmark={() => toggleBookmark(course.id, course.title)}
-                  onSelect={() => navigate(course.route)}
-                />
+                <div key={course.id} className="w-[268px] shrink-0 snap-start sm:w-auto sm:shrink flex">
+                  <div className="w-full flex flex-col">
+                    <CourseCard
+                      course={course}
+                      isBookmarked={bookmarkedIds.has(course.id)}
+                      onToggleBookmark={() => toggleBookmark(course.id, course.title)}
+                      onSelect={() => navigate(course.route)}
+                    />
+                  </div>
+                </div>
               ))}
             </div>
           </section>
@@ -1139,37 +1147,41 @@ export default function UserDashboardPage() {
         {groupedCategorySections
           .filter((group) => activeTab === 'all' || activeTab === group.id)
           .map((group) => (
-            <section key={group.id} className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-                <div>
-                  <div className={`text-xs font-bold uppercase tracking-wider mb-1 ${group.accentClass}`}>
+            <section key={group.id} className="space-y-3.5 sm:space-y-4">
+              <div className="flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <div className={`text-[11px] sm:text-xs font-bold uppercase tracking-wider mb-0.5 sm:mb-1 ${group.accentClass}`}>
                     Chuyên ngành • {group.courses.length} khóa học
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                  <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
                     {group.name}
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  <p className="hidden sm:block text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                     Các khóa học thuộc ngành {group.name} hiện có trên hệ thống NexaLearn.
                   </p>
                 </div>
                 <button
                   onClick={() => navigateToCategory(group.name)}
-                  className="text-xs font-bold text-[#FF6A00] dark:text-orange-400 hover:underline flex items-center gap-1 self-start sm:self-auto shrink-0 cursor-pointer"
+                  className="text-xs font-bold text-[#FF6A00] dark:text-orange-400 hover:underline flex items-center gap-0.5 shrink-0 whitespace-nowrap cursor-pointer"
                 >
                   <span>Xem tất cả</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {/* Mobile: Horizontal Swipe Carousel | Tablet/Desktop: 2-4 Col Grid */}
+              <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3.5 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
                 {(activeTab === group.id ? group.courses : group.courses.slice(0, 4)).map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    isBookmarked={bookmarkedIds.has(course.id)}
-                    onToggleBookmark={() => toggleBookmark(course.id, course.title)}
-                    onSelect={() => navigate(course.route)}
-                  />
+                  <div key={course.id} className="w-[268px] shrink-0 snap-start sm:w-auto sm:shrink flex">
+                    <div className="w-full flex flex-col">
+                      <CourseCard
+                        course={course}
+                        isBookmarked={bookmarkedIds.has(course.id)}
+                        onToggleBookmark={() => toggleBookmark(course.id, course.title)}
+                        onSelect={() => navigate(course.route)}
+                      />
+                    </div>
+                  </div>
                 ))}
               </div>
             </section>
