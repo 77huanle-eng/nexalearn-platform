@@ -594,16 +594,18 @@ export default function CatalogPage() {
           </div>
 
           {/* Sort Dropdown */}
-          <div className="flex items-center gap-2 self-end lg:self-auto">
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Sắp xếp:
-              </span>
+          <div className="flex items-center gap-2 w-full sm:w-auto sm:self-end lg:self-auto">
+            <div className="flex items-center justify-between sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs w-full sm:w-auto">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Sắp xếp:
+                </span>
+              </div>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="text-xs font-bold bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer pr-2"
+                className="text-xs font-bold bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer pr-2 min-w-0 truncate"
               >
                 {SORT_OPTIONS.map((opt) => (
                   <option

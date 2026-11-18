@@ -495,7 +495,7 @@ export default function CourseDetailPage() {
               <span>Chứng Chỉ Kháng Lượng Tử NIST PQC</span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Sau khi hoàn thành 100% video và vượt qua các bài thi Quiz với điểm số $\ge 80\%$, bạn sẽ nhận được chứng chỉ số PDF có mã xác thực chữ ký lượng tử Dilithium & mã QR tra cứu toàn cầu.
+              Sau khi hoàn thành 100% video và vượt qua các bài thi Quiz với điểm số ≥ 80%, bạn sẽ nhận được chứng chỉ số PDF có mã xác thực chữ ký lượng tử Dilithium & mã QR tra cứu toàn cầu.
             </p>
             {firstQuizLesson?.id ? (
               <button

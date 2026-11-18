@@ -292,6 +292,23 @@ export default function LearningWorkspace() {
         throw new Error('Không tìm thấy dữ liệu bài học.');
       }
     } catch (err) {
+      // Nếu đường dẫn mặc định (/learn/1) không tồn tại trong DB, tự động chuyển sang bài học hợp lệ đầu tiên
+      if (String(lessonId) === '1' || err?.response?.status === 404) {
+        try {
+          const coursesRes = await coursesApi.getCourses({ limit: 5 });
+          const list = Array.isArray(coursesRes) ? coursesRes : coursesRes?.data || [];
+          for (const c of list) {
+            const detail = await coursesApi.getCourseDetail(c.id);
+            const firstL = (detail?.syllabus || detail?.modules || []).flatMap((m) => m?.lessons || [])[0];
+            if (firstL?.id && String(firstL.id) !== String(lessonId)) {
+              navigate(`/learn/${firstL.id}`, { replace: true });
+              return;
+            }
+          }
+        } catch {
+          // fall through to normal error state
+        }
+      }
       setLessonError(parseFastAPIError(err));
       setLoading(false);
       return;
@@ -1418,7 +1435,7 @@ export default function LearningWorkspace() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap justify-start sm:justify-end">
           <button
             type="button"
             onClick={() => setIsWatchPartyOpen((v) => !v)}
@@ -1484,8 +1501,8 @@ export default function LearningWorkspace() {
         <div className="lg:col-span-2 space-y-6">
           {/* A. HTTP 206 VIDEO PLAYER */}
           <div className="relative rounded-2xl overflow-hidden bg-black shadow-2xl border border-slate-900">
-            {/* Live Quality Watermark Badge (Top-Right) */}
-            <div className="absolute top-3.5 right-3.5 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono text-white select-none pointer-events-none transition-all shadow-md">
+            {/* Live Quality Watermark Badge (Top-Right - hidden on mobile so it doesn't cover YouTube title) */}
+            <div className="hidden sm:flex absolute top-3.5 right-3.5 z-20 items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono text-white select-none pointer-events-none transition-all shadow-md">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span className="font-bold text-blue-300 uppercase">{quality}</span>
               <span className="opacity-40">|</span>
@@ -1991,7 +2008,7 @@ export default function LearningWorkspace() {
           {/* C. 4 AI LEARNING TOOLS TABS */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
             {/* Tool Nav Bar */}
-            <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold overflow-x-auto">
+            <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs font-semibold overflow-x-auto no-scrollbar">
               <button
                 onClick={() => setActiveToolTab('podcast')}
                 className={`flex items-center gap-2 px-4 py-3 border-b-2 transition whitespace-nowrap ${activeToolTab === 'podcast'
@@ -2196,7 +2213,7 @@ export default function LearningWorkspace() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-slate-500 font-mono">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-mono">
                       <span>{formatSeconds(podcastCurrentTime)}</span>
 
                       {/* Playback Speed Selector: 1x, 1.25x, 1.5x */}
@@ -2222,12 +2239,12 @@ export default function LearningWorkspace() {
 
                   {/* Full Lesson Summary / Transcript text display */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                       <span className="flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
-                        <span>Kịch Bản Podcast & Tóm Tắt Bài Giảng (Full Transcript)</span>
+                        <Sparkles className="w-3.5 h-3.5 text-[#FF6A00] shrink-0" />
+                        <span>Kịch Bản Podcast & Tóm Tắt Bài Giảng</span>
                       </span>
-                      <span className="text-[11px] text-slate-400 font-normal">
+                      <span className="text-[11px] text-slate-400 font-normal whitespace-nowrap shrink-0">
                         {podcastLang === 'en' ? 'English Script' : 'Bản ghi Tiếng Việt'}
                       </span>
                     </div>
@@ -2412,7 +2429,7 @@ export default function LearningWorkspace() {
         </div>
 
         {/* Right 1 Column: NexaLearn AI Coach Workspace */}
-        <div className="flex flex-col h-[740px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+        <div className="flex flex-col h-[560px] sm:h-[680px] lg:h-[740px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
           {/* AI Header */}
           <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -2434,7 +2451,7 @@ export default function LearningWorkspace() {
           </div>
 
           {/* Quick Prompts Chips (bám sát bài học hiện tại) */}
-          <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto text-[11px] scrollbar-none">
+          <div className="p-2.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5 text-[11px]">
             {[
               'Tóm tắt bài học này',
               'Giải thích trọng tâm bài này',

@@ -702,9 +702,9 @@ export default function DegreesPage() {
       <section id="degrees-catalog-grid" className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex flex-wrap items-center gap-2">
               <span>Chương Trình Đào Tạo Được Công Nhận</span>
-              <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-[#FF6A00] dark:text-blue-300">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-[#FF6A00] dark:text-blue-300 whitespace-nowrap shrink-0">
                 {filteredDegrees.length} chương trình
               </span>
             </h2>

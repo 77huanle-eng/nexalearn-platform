@@ -1953,12 +1953,12 @@ export default function MockInterviewPage() {
           ========================================================================= */}
       <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-              <Flame className="w-4 h-4 text-[#FF6A00]" />
-              <span>Tiến Trình 4 Giai Đoạn Phỏng Vấn Doanh Nghiệp (Enterprise Pipeline)</span>
+              <Flame className="w-4 h-4 text-[#FF6A00] shrink-0" />
+              <span>Tiến Trình 4 Giai Đoạn Phỏng Vấn Doanh Nghiệp</span>
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-[#0056D2] dark:text-blue-400 text-[10px] font-extrabold">
+            <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-[#0056D2] dark:text-blue-400 text-[10px] font-extrabold whitespace-nowrap shrink-0">
               Giai đoạn {activeStage}/4
             </span>
           </div>
@@ -2175,14 +2175,14 @@ export default function MockInterviewPage() {
         </div>
 
         {/* Multi-Industry Tracks Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           {tracksList
             .filter((t) => selectedIndustry === 'Tất cả' || t.industry === selectedIndustry)
             .map((t) => (
               <button
                 key={t.id}
                 onClick={() => handleSelectTrack(t)}
-                className={`p-3.5 rounded-2xl border text-left transition-all relative cursor-pointer ${selectedTrack.id === t.id
+                className={`p-2.5 sm:p-3.5 rounded-2xl border text-left transition-all relative cursor-pointer ${selectedTrack.id === t.id
                     ? 'bg-blue-50/80 dark:bg-blue-950/40 border-[#0056D2] shadow-sm ring-2 ring-blue-500/20'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
@@ -2222,17 +2222,17 @@ export default function MockInterviewPage() {
       {activeStage === 1 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fadeIn">
           <div className="lg:col-span-7 space-y-5">
-            <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
-                  <UserCheck className="w-3.5 h-3.5 text-amber-500" />
-                  Giai đoạn 1/4 • Warm-up & CV Overview ({difficulty})
+            <div className="p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>Giai đoạn 1/4 • Warm-up ({difficulty})</span>
                 </span>
                 <button
                   onClick={() => handleSpeakText(currentWarmup.question)}
-                  className="px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  {isSpeakingAI ? <VolumeX className="w-3.5 h-3.5 text-rose-500" /> : <Volume2 className="w-3.5 h-3.5" />}
+                  {isSpeakingAI ? <VolumeX className="w-3.5 h-3.5 text-rose-500 shrink-0" /> : <Volume2 className="w-3.5 h-3.5 shrink-0" />}
                   <span>{isSpeakingAI ? 'Dừng đọc' : 'Nghe AI Đọc'}</span>
                 </button>
               </div>
@@ -2424,9 +2424,9 @@ export default function MockInterviewPage() {
 
                   <button
                     onClick={() => handleSpeakText(activeQuestion.question)}
-                    className="px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    {isSpeakingAI ? <VolumeX className="w-3.5 h-3.5 text-rose-500" /> : <Volume2 className="w-3.5 h-3.5" />}
+                    {isSpeakingAI ? <VolumeX className="w-3.5 h-3.5 text-rose-500 shrink-0" /> : <Volume2 className="w-3.5 h-3.5 shrink-0" />}
                     <span>{isSpeakingAI ? 'Dừng đọc' : 'Nghe AI Đọc'}</span>
                   </button>
                 </div>

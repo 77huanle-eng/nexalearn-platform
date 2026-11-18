@@ -169,6 +169,7 @@ export default function Layout() {
 
   // State quản lý Sidebar Drawer ẩn (3 gạch) - Mặc định ẩn trên mọi thiết bị
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const { isInstalled, canNativeInstall, triggerNativeInstall } = usePwaInstall();
   const [localSearch, setLocalSearch] = useState(searchQuery);
@@ -198,9 +199,10 @@ export default function Layout() {
     return () => window.removeEventListener('nexa-open-pwa-install', onRequestInstallModal);
   }, [canNativeInstall]);
 
-  // Tự động đóng Sidebar khi chuyển trang
+  // Tự động đóng Sidebar & Mobile Search khi chuyển trang
   useEffect(() => {
     setIsSidebarOpen(false);
+    setMobileSearchOpen(false);
   }, [location.pathname]);
 
   // Đóng Sidebar khi nhấn phím ESC
@@ -288,11 +290,11 @@ export default function Layout() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${theme === 'dark' ? 'bg-[#080D1C] text-[#F8FAFC]' : 'bg-[#F8FAFC] text-slate-800'
+      className={`min-h-screen flex flex-col overflow-x-clip font-sans transition-colors duration-200 ${theme === 'dark' ? 'bg-[#080D1C] text-[#F8FAFC]' : 'bg-[#F8FAFC] text-slate-800'
         }`}
     >
-      {/* ==================== 1. TOAST NOTIFICATION CONTAINER (BOTTOM-RIGHT) ==================== */}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+      {/* ==================== 1. TOAST NOTIFICATION CONTAINER ==================== */}
+      <div className="fixed bottom-20 sm:bottom-6 left-3 right-3 sm:left-auto sm:right-6 z-50 flex flex-col gap-2 sm:max-w-sm sm:w-full pointer-events-none">
         {toasts.map((toast) => (
           <div
             key={toast.id}
@@ -328,14 +330,14 @@ export default function Layout() {
 
       {/* ==================== 2. GLOBAL TOP NAVBAR ==================== */}
       <header
-        className={`sticky top-0 z-40 border-b transition-colors duration-200 ${theme === 'dark'
+        className={`sticky top-0 z-40 border-b transition-colors duration-200 pwa-safe-top ${theme === 'dark'
           ? 'bg-[#080D1C]/95 border-[#27334B] backdrop-blur-xl'
           : 'bg-white/95 border-slate-200 backdrop-blur-xl'
           }`}
       >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Sidebar Toggle & Brand */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -352,8 +354,10 @@ export default function Layout() {
             {/* Official NexaLearn Logo */}
             <NexaLogo variant="horizontal" size="md" showSlogan={false} />
 
-            {/* NexaLearn 4-Column Mega Menu (Explore Dropdown) */}
-            <CourseraMegaMenu />
+            {/* NexaLearn 4-Column Mega Menu (Desktop/Tablet) */}
+            <div className="hidden md:block shrink-0">
+              <CourseraMegaMenu />
+            </div>
 
             {/* Direct Link to Online Degrees */}
             <NavLink
@@ -418,9 +422,23 @@ export default function Layout() {
           </div>
 
           {/* Right: Language Selector, Theme Toggle, Role Switcher, Notifications, Auth */}
-          <div className="flex items-center gap-2.5">
-            {/* Language Selector Dropdown (Globe Icon) */}
-            <div className="relative" ref={langDropdownRef}>
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {/* Mobile Search Toggle (< md) */}
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              className={`md:hidden p-2 rounded-full transition flex items-center justify-center cursor-pointer ${mobileSearchOpen
+                ? 'bg-orange-500/15 text-[#FF6A00]'
+                : 'text-slate-500 dark:text-slate-400 hover:text-[#FF6A00] hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              title="Tìm kiếm khóa học"
+              aria-label="Tìm kiếm khóa học"
+            >
+              {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+            </button>
+
+            {/* Language Selector Dropdown (Globe Icon - sm+) */}
+            <div className="relative hidden sm:block" ref={langDropdownRef}>
               <button
                 type="button"
                 onClick={() => setIsLangMenuOpen((prev) => !prev)}
@@ -469,11 +487,12 @@ export default function Layout() {
               )}
             </div>
 
-            {/* Theme Toggle */}
+            {/* Theme Toggle (sm+ in header; also available in Mobile Sidebar) */}
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              className="hidden sm:inline-flex p-2 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               title={`Chuyển sang giao diện ${theme === 'dark' ? 'Sáng' : 'Tối'}`}
+              aria-label="Đổi giao diện Sáng/Tối"
             >
               {theme === 'dark' ? (
                 <Sun className="w-4 h-4 text-amber-400" />
@@ -482,12 +501,12 @@ export default function Layout() {
               )}
             </button>
 
-            {/* Install Mobile App Trigger (Android & iOS PWA) */}
+            {/* Install Mobile App Trigger (md+ in header; mobile has banner + sidebar) */}
             {!isInstalled && (
               <button
                 type="button"
                 onClick={handleOpenAppInstall}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold transition border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:border-[#FF6A00]/50 hover:text-[#FF6A00] text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold transition border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:border-[#FF6A00]/50 hover:text-[#FF6A00] text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
                 title="Cài đặt ứng dụng NexaLearn về điện thoại Android & iOS"
               >
                 <Smartphone className="w-3.5 h-3.5 text-[#FF6A00]" />
@@ -498,18 +517,19 @@ export default function Layout() {
             {/* Nexa AI Copilot Trigger (✨) */}
             <button
               onClick={openAiCopilot}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition shadow-xs border bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-orange-500/15 hover:from-orange-500/20 hover:to-orange-500/25 text-[#FF6A00] border-[#FF6A00]/30 cursor-pointer active:scale-98"
+              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-full text-xs font-bold transition shadow-xs border bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-orange-500/15 hover:from-orange-500/20 hover:to-orange-500/25 text-[#FF6A00] border-[#FF6A00]/30 cursor-pointer active:scale-98 whitespace-nowrap"
               title="Mở Trợ lý AI Khám phá (Nexa Copilot)"
+              aria-label="Mở Trợ lý AI Copilot"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#FF6A00] animate-pulse" />
+              <Sparkles className="w-3.5 h-3.5 text-[#FF6A00] animate-pulse shrink-0" />
               <span className="hidden sm:inline">{t('copilot')}</span>
             </button>
 
-            {/* Shopping Cart Button (Mục Mua Hàng) */}
+            {/* Shopping Cart Button (sm+ in header; also in Mobile Sidebar) */}
             <button
               type="button"
               onClick={() => navigate('/checkout')}
-              className="relative p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-[#FF6A00] dark:hover:text-[#FF6A00] hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="hidden sm:inline-flex relative p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-[#FF6A00] dark:hover:text-[#FF6A00] hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               title={`Mục mua hàng (${cart?.length || 0} khóa học)`}
               aria-label="Mục mua hàng"
             >
@@ -521,35 +541,75 @@ export default function Layout() {
               )}
             </button>
 
-            {/* Notification Dropdown */}
-            <NotificationDropdown />
+            {/* Notification Dropdown (shown on mobile when authenticated, always sm+) */}
+            <div className={isAuthenticated ? 'block' : 'hidden sm:block'}>
+              <NotificationDropdown />
+            </div>
 
             {/* User Avatar Dropdown Menu */}
             {isAuthenticated ? (
-              <div className="flex items-center pl-2 border-l border-slate-200 dark:border-slate-800">
+              <div className="flex items-center pl-1 sm:pl-2 sm:border-l border-slate-200 dark:border-slate-800 shrink-0">
                 <UserMenuDropdown />
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => openAuthModal('login')}
-                  className="px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#FF6A00] dark:hover:text-[#FF6A00] transition cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-[#FF6A00] sm:bg-transparent hover:bg-[#EA580C] sm:hover:bg-transparent text-white sm:text-slate-700 sm:dark:text-slate-200 sm:hover:text-[#FF6A00] sm:dark:hover:text-[#FF6A00] text-xs font-bold transition whitespace-nowrap shadow-sm shadow-orange-500/20 sm:shadow-none cursor-pointer"
                 >
                   {t('login')}
                 </button>
                 <button
                   type="button"
                   onClick={() => openAuthModal('signup')}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white text-xs font-bold transition shadow-md shadow-orange-500/25 cursor-pointer"
+                  className="hidden sm:flex items-center gap-1.5 px-3.5 lg:px-4 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white text-xs font-bold transition shadow-md shadow-orange-500/25 whitespace-nowrap cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('joinFree')}</span>
                 </button>
               </div>
             )}
           </div>
         </div>
+
+        {/* Expandable Mobile Search Bar (< md) */}
+        {mobileSearchOpen && (
+          <div className="md:hidden px-3 pb-3 pt-1 border-t border-slate-100 dark:border-slate-800/80 animate-in fade-in slide-in-from-top-1 duration-150">
+            <form
+              onSubmit={(e) => {
+                handleSearchSubmit(e);
+                setMobileSearchOpen(false);
+              }}
+              className="relative"
+            >
+              <input
+                type="text"
+                autoFocus
+                placeholder={t('searchPlaceholder')}
+                value={localSearch}
+                onChange={handleSearchChange}
+                className={`w-full pl-9 pr-9 py-2 text-xs rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-[#FF6A00] ${theme === 'dark'
+                  ? 'bg-[#10182B] border-[#27334B] text-[#F8FAFC] placeholder-slate-400'
+                  : 'bg-slate-100 border-slate-200 text-slate-800 placeholder-slate-400'
+                  }`}
+              />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              {localSearch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalSearch('');
+                    setSearchQuery('');
+                  }}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </form>
+          </div>
+        )}
       </header>
 
       {/* ==================== SIDEBAR DRAWER OVERLAY (HAMBURGER 3 GẠCH) ==================== */}
@@ -569,16 +629,83 @@ export default function Layout() {
         aria-label="Slide-over Navigation Sidebar"
       >
         {/* Header của Drawer: Logo + Nút Đóng */}
-        <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800 mb-4">
+        <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800 mb-3">
           <NexaLogo variant="horizontal" size="sm" showSlogan={false} />
           <button
             type="button"
             onClick={() => setIsSidebarOpen(false)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
             title="Đóng menu"
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* Tiện ích nhanh & Tìm kiếm trên điện thoại */}
+        <div className="md:hidden space-y-2.5 pb-3.5 mb-3.5 border-b border-slate-100 dark:border-slate-800">
+          <form
+            onSubmit={(e) => {
+              handleSearchSubmit(e);
+              setIsSidebarOpen(false);
+            }}
+            className="relative"
+          >
+            <input
+              type="text"
+              placeholder="Tìm khóa học, kỹ năng..."
+              value={localSearch}
+              onChange={handleSearchChange}
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
+            />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+          </form>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-600" />}
+              <span>{theme === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsSidebarOpen(false);
+                navigate('/checkout');
+              }}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              <ShoppingCart className="w-3.5 h-3.5 text-[#FF6A00]" />
+              <span>Giỏ hàng ({cart?.length || 0})</span>
+            </button>
+          </div>
+
+          {!isAuthenticated && (
+            <div className="grid grid-cols-2 gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSidebarOpen(false);
+                  openAuthModal('login');
+                }}
+                className="py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#FF6A00] hover:text-[#FF6A00] transition cursor-pointer"
+              >
+                {t('login')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSidebarOpen(false);
+                  openAuthModal('signup');
+                }}
+                className="py-2 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white text-xs font-bold shadow-sm shadow-orange-500/25 transition cursor-pointer"
+              >
+                {t('joinFree')}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Danh sách các nhóm điều hướng */}
@@ -604,16 +731,16 @@ export default function Layout() {
                         key={item.path}
                         to={item.path}
                         onClick={() => setIsSidebarOpen(false)}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${isActive
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${isActive
                           ? 'bg-[#FF6A00] text-white shadow-md shadow-orange-500/25 font-bold'
                           : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#FF6A00] dark:hover:text-white'
                           }`}
                       >
                         <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                        <span className="flex-1 whitespace-nowrap text-xs">{item.labelKey ? t(item.labelKey, item.label) : item.label}</span>
+                        <span className="min-w-0 flex-1 truncate text-xs">{item.labelKey ? t(item.labelKey, item.label) : item.label}</span>
                         {item.badge && (
                           <span
-                            className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wider ${isActive
+                            className={`shrink-0 text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wider ${isActive
                               ? 'bg-white/20 text-white'
                               : 'bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300'
                               }`}
@@ -646,7 +773,7 @@ export default function Layout() {
                   Cài App NexaLearn
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  Hỗ trợ Android &amp; iOS (Toàn màn hình)
+                  Hỗ trợ Android &amp; iOS
                 </p>
               </div>
             </button>

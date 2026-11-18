@@ -1841,7 +1841,7 @@ export default function CodeSandboxPage() {
       {currentView === 'problem_bank' && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 sm:p-3 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* 6 Mục điều hướng chuẩn */}
-          <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto custom-scrollbar pb-1 md:pb-0">
+          <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
             {SUB_NAV_ITEMS.map((item) => {
               const isActive = activeSubNav === item.key;
               return (
@@ -1849,7 +1849,7 @@ export default function CodeSandboxPage() {
                   key={item.key}
                   type="button"
                   onClick={() => handleSubNavClick(item.key)}
-                  className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition cursor-pointer relative ${isActive
+                  className={`flex items-center gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl font-bold text-xs whitespace-nowrap shrink-0 transition cursor-pointer relative ${isActive
                       ? 'text-[#F97316] bg-orange-50/90 dark:bg-orange-950/40 border-b-2 border-[#F97316] shadow-xs'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/80'
                     }`}
@@ -3007,30 +3007,30 @@ export default function CodeSandboxPage() {
           {/* Unified Sleek Workspace Header Bar */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
             {/* Left Return Button */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setCurrentView('problem_bank')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-4 h-4 text-[#F97316] shrink-0" />
                 <span>Kho bài tập</span>
               </button>
 
-              <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block" />
+              <div className="h-5 w-px bg-slate-200 dark:bg-slate-800 hidden sm:block shrink-0" />
 
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0">
                   {selectedProblem.code}
                 </span>
-                <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate max-w-[220px] sm:max-w-xs md:max-w-md">
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate min-w-0 flex-1">
                   {selectedProblem.title}
                 </span>
               </div>
             </div>
 
             {/* Right Quick Stats, Fullscreen & Anti-Cheat Controls */}
-            <div className="flex flex-wrap items-center gap-2.5 self-end sm:self-auto">
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
               {/* Fullscreen Toggle Button */}
               <button
                 type="button"
@@ -3408,21 +3408,22 @@ export default function CodeSandboxPage() {
                 </div>
 
                 {/* Controls: Bug Test, Reset, Font Size */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   {/* Nút Kiểm Tra AI Code Detection */}
                   <button
                     type="button"
                     disabled={isDetectingAi}
                     onClick={handleDetectAiCode}
-                    className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-950 to-purple-950 hover:from-indigo-900 hover:to-purple-900 text-indigo-300 border border-indigo-700/80 text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                    className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-950 to-purple-950 hover:from-indigo-900 hover:to-purple-900 text-indigo-300 border border-indigo-700/80 text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap shrink-0"
                     title="Kiểm tra mức độ mã nguồn do AI sinh ra (AI Code Detection)"
                   >
                     {isDetectingAi ? (
-                      <div className="w-3.5 h-3.5 border-2 border-indigo-400/30 border-t-indigo-400 rounded-full animate-spin" />
+                      <div className="w-3.5 h-3.5 border-2 border-indigo-400/30 border-t-indigo-400 rounded-full animate-spin shrink-0" />
                     ) : (
-                      <Bot className="w-3.5 h-3.5 text-indigo-400" />
+                      <Bot className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                     )}
-                    <span>🤖 Kiểm Tra AI Detection</span>
+                    <span className="hidden sm:inline">🤖 Kiểm Tra AI Detection</span>
+                    <span className="sm:hidden">AI Check</span>
                   </button>
 
                   {/* Nút Phân Tích Độ Phức Tạp Big-O (AI) */}
@@ -3514,28 +3515,28 @@ export default function CodeSandboxPage() {
               </div>
 
               {/* Bottom Action Bar */}
-              <div className="p-3 bg-[#0B0F17] border-t border-slate-800 flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
-                  <span className={`w-2 h-2 rounded-full ${running ? 'bg-amber-400 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
+              <div className="p-3 bg-[#0B0F17] border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+                <div className="flex items-center gap-2 text-xs text-slate-400 font-mono min-w-0">
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${running ? 'bg-amber-400 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
                   {running ? (
-                    <span className="text-amber-400 font-sans font-bold flex items-center gap-1.5 animate-pulse">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>AI & Sandbox VM đang kiểm tra mã nguồn...</span>
+                    <span className="text-amber-400 font-sans font-bold flex items-center gap-1.5 animate-pulse truncate">
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">AI & Sandbox VM đang kiểm tra mã nguồn...</span>
                     </span>
                   ) : (
                     <>
                       <span className="hidden sm:inline">Sandbox Micro-VM 2026: Ready</span>
-                      <span className="sm:hidden">Ready</span>
+                      <span className="sm:hidden">Sandbox VM: Ready</span>
                     </>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
                   <button
                     type="button"
                     disabled={running}
                     onClick={() => handleRunJudge(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center gap-2 transition disabled:opacity-50 cursor-pointer shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+                    className="px-3 sm:px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 sm:gap-2 transition disabled:opacity-50 cursor-pointer shadow-sm active:scale-95 whitespace-nowrap shrink-0"
                     title="Chạy thử bài toán và kích hoạt AI tự động kiểm tra lỗi & đề xuất cách sửa"
                   >
                     {running ? (
@@ -3550,7 +3551,7 @@ export default function CodeSandboxPage() {
                     type="button"
                     disabled={running}
                     onClick={() => handleRunJudge(true)}
-                    className="px-5 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs flex items-center gap-2 transition shadow-md shadow-orange-500/25 active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-3 sm:px-5 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs flex items-center justify-center gap-1.5 sm:gap-2 transition shadow-md shadow-orange-500/25 active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {running ? (
                       <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0" />

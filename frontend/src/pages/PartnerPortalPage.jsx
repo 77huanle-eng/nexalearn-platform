@@ -277,42 +277,42 @@ export default function PartnerPortalPage() {
       </section>
 
       {/* 2. TABS */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
           <button
             type="button"
             onClick={() => setActiveTab('register')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${activeTab === 'register'
+            className={`px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${activeTab === 'register'
                 ? 'bg-[#FF6A00] text-white shadow-md shadow-orange-500/25'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#FF6A00]/50'
               }`}
           >
-            <Send className="w-3.5 h-3.5" />
+            <Send className="w-3.5 h-3.5 shrink-0" />
             <span>Đăng ký Khóa học Liên kết</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('directory')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${activeTab === 'directory'
+            className={`px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${activeTab === 'directory'
                 ? 'bg-[#FF6A00] text-white shadow-md shadow-orange-500/25'
                 : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#FF6A00]/50'
               }`}
           >
-            <Building2 className="w-3.5 h-3.5" />
-            <span>Chương trình Đối tác đã công bố ({approvedList.length})</span>
+            <Building2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Chương trình Đối tác ({approvedList.length})</span>
           </button>
 
           {isAuthenticated && (
             <button
               type="button"
               onClick={() => setActiveTab('manage')}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${activeTab === 'manage'
+              className={`px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${activeTab === 'manage'
                   ? 'bg-[#FF6A00] text-white shadow-md shadow-orange-500/25'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#FF6A00]/50'
                 }`}
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>{isAdmin ? `Quản lý xét duyệt (${manageList.length})` : `Hồ sơ đã gửi (${manageList.length})`}</span>
             </button>
           )}
@@ -321,10 +321,10 @@ export default function PartnerPortalPage() {
         <button
           type="button"
           onClick={() => navigate('/degrees')}
-          className="text-xs font-bold text-[#FF6A00] hover:underline flex items-center gap-1 cursor-pointer"
+          className="text-xs font-bold text-[#FF6A00] hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto whitespace-nowrap shrink-0"
         >
           <span>Xem trang Bằng cấp Đại học</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
         </button>
       </div>
 

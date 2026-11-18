@@ -359,25 +359,25 @@ export default function CourseraAuthModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-slate-950/70 backdrop-blur-[2px] flex items-center justify-center p-4 animate-in fade-in duration-200 overflow-y-auto"
+      className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-[2px] flex items-start sm:items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200 overflow-y-auto"
       onClick={closeAuthModal}
     >
       <div
-        className="relative w-full max-w-[440px] bg-[#10182B] rounded-2xl shadow-2xl p-6 sm:p-8 border border-[#27334B] animate-in zoom-in-95 duration-150 my-8 text-left text-[#F8FAFC]"
+        className="relative w-full max-w-[440px] max-h-[92dvh] overflow-y-auto custom-scrollbar bg-[#10182B] rounded-2xl shadow-2xl p-5 sm:p-8 border border-[#27334B] animate-in zoom-in-95 duration-150 my-auto text-left text-[#F8FAFC]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
         <button
           onClick={closeAuthModal}
-          className="absolute top-5 right-5 p-1.5 rounded-full text-slate-400 hover:text-slate-200 hover:bg-[#16213A] transition cursor-pointer"
+          className="absolute top-4 right-4 sm:top-5 sm:right-5 p-1.5 rounded-full text-slate-400 hover:text-slate-200 hover:bg-[#16213A] transition cursor-pointer z-10"
           aria-label="Đóng hộp thoại"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* NexaLearn Brand Header */}
-        <div className="mb-3">
-          <NexaLogo variant="horizontal" size="md" showSlogan={false} />
+        <div className="mb-3 pr-8">
+          <NexaLogo variant="horizontal" size="md" showSlogan={false} darkSurface />
         </div>
 
         {/* Title & Subtitle */}

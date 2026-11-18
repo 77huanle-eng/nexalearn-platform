@@ -555,10 +555,10 @@ export default function UserDashboardPage() {
             </div>
 
             {/* Quick Action Buttons with Live Animated Streak Flame */}
-            <div className="flex items-center gap-2.5">
-              <div className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-orange-600 dark:text-orange-400 bg-orange-50/90 dark:bg-orange-950/80 border border-orange-300 dark:border-orange-800/80 rounded-xl shadow-xs select-none">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-orange-600 dark:text-orange-400 bg-orange-50/90 dark:bg-orange-950/80 border border-orange-300 dark:border-orange-800/80 rounded-xl shadow-xs select-none whitespace-nowrap">
                 <AnimatedFlame size="xs" showSparks={true} />
-                <span>
+                <span className="whitespace-nowrap">
                   {effectiveStreakDays > 0
                     ? `${effectiveStreakDays} ${t('streakDaysSuffix', 'ngày liên tiếp')}`
                     : t('startStreakToday', 'Bắt đầu chuỗi hôm nay')}
@@ -568,11 +568,11 @@ export default function UserDashboardPage() {
               <button
                 type="button"
                 onClick={handleOpenGoalPlan}
-                className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition shadow-xs cursor-pointer select-none"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition shadow-xs cursor-pointer select-none whitespace-nowrap"
                 title="Xem chi tiết lộ trình mục tiêu học tập và quy chế đào tạo"
               >
-                <Target className="w-4 h-4 text-[#FF6A00] dark:text-blue-400" />
-                <span>Kế hoạch học tập</span>
+                <Target className="w-4 h-4 text-[#FF6A00] dark:text-blue-400 shrink-0" />
+                <span className="whitespace-nowrap">Kế hoạch học tập</span>
               </button>
             </div>
           </div>
@@ -1362,14 +1362,14 @@ export default function UserDashboardPage() {
               </button>
             </div>
 
-            <div className="flex items-center gap-6">
-              <span className="hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-5 gap-y-2">
+              <span className="hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer whitespace-nowrap">
                 Chính sách bảo mật
               </span>
-              <span className="hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">
+              <span className="hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer whitespace-nowrap">
                 Điều khoản dịch vụ
               </span>
-              <span className="hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer">
+              <span className="hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer whitespace-nowrap">
                 Trợ giúp & Hỗ trợ học viên
               </span>
             </div>

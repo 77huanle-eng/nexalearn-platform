@@ -292,7 +292,7 @@ export default function NexaLearnMegaMenu() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer select-none border ${isOpen
+        className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-xs cursor-pointer select-none border whitespace-nowrap shrink-0 ${isOpen
             ? 'bg-[#FF6A00] text-white border-[#FF6A00] shadow-md shadow-[#FF6A00]/25'
             : 'bg-blue-50/70 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-[#FF6A00] dark:text-blue-400 border-blue-200/80 dark:border-slate-700'
           }`}
@@ -300,8 +300,8 @@ export default function NexaLearnMegaMenu() {
         aria-haspopup="true"
         title="Bấm để xem danh mục khóa học, vai trò nghề nghiệp và kỹ năng"
       >
-        <Compass className="w-4 h-4 shrink-0 text-[#FF6A00] dark:text-blue-400" />
-        <span className="inline-block">{t('explore')}</span>
+        <Compass className={`w-4 h-4 shrink-0 ${isOpen ? 'text-white' : 'text-[#FF6A00] dark:text-blue-400'}`} />
+        <span className="inline-block whitespace-nowrap">{t('explore')}</span>
         <ChevronDown
           className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${isOpen ? 'rotate-180' : 'rotate-0'
             }`}
@@ -313,7 +313,7 @@ export default function NexaLearnMegaMenu() {
         <div
           ref={dropdownRef}
           style={dropdownStyle}
-          className="z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-6 lg:p-7 overflow-y-auto custom-scrollbar animate-in fade-in zoom-in-95 duration-150"
+          className="z-50 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 lg:p-7 overflow-y-auto custom-scrollbar animate-in fade-in zoom-in-95 duration-150"
         >
           {/* Header Mobile Bar for Quick Close */}
           <div className="flex md:hidden items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">

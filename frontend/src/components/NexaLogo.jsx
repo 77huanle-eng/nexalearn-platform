@@ -18,12 +18,13 @@ export default function NexaLogo({
   showSlogan = false,
   linkTo = '/',
   className = '',
+  darkSurface = false,
 }) {
   // Size dimensions
   const symbolSizes = {
     xs: 'w-6 h-6',
     sm: 'w-8 h-8',
-    md: 'w-9 h-9 sm:w-10 sm:h-10',
+    md: 'w-8 h-8 sm:w-10 sm:h-10',
     lg: 'w-12 h-12',
     xl: 'w-16 h-16',
   };
@@ -31,7 +32,7 @@ export default function NexaLogo({
   const textSizes = {
     xs: 'text-base',
     sm: 'text-lg',
-    md: 'text-xl sm:text-2xl',
+    md: 'text-lg sm:text-2xl',
     lg: 'text-3xl',
     xl: 'text-4xl',
   };
@@ -87,7 +88,7 @@ export default function NexaLogo({
 
   // 3. Compact / Horizontal Variant (Default for Header & Navbars)
   const logoContent = (
-    <div className={`flex items-center gap-2.5 select-none ${className}`}>
+    <div className={`flex items-center gap-2 sm:gap-2.5 select-none shrink-0 whitespace-nowrap ${className}`}>
       {/* Official Nexa Symbol Image */}
       <div className="relative shrink-0 flex items-center justify-center">
         <img
@@ -98,9 +99,9 @@ export default function NexaLogo({
       </div>
 
       {/* Wordmark Typography */}
-      <div className="flex flex-col leading-none">
-        <div className={`font-black tracking-tight ${textSizes[size] || textSizes.md} flex items-center`}>
-          <span className="text-[#F8FAFC]">Nexa</span>
+      <div className="flex flex-col leading-none shrink-0">
+        <div className={`font-black tracking-tight ${textSizes[size] || textSizes.md} flex items-center whitespace-nowrap`}>
+          <span className={darkSurface ? 'text-[#F8FAFC]' : 'text-slate-900 dark:text-[#F8FAFC]'}>Nexa</span>
           <span className="text-[#FF6A00] ml-0.5">Learn</span>
         </div>
 
@@ -118,7 +119,7 @@ export default function NexaLogo({
   if (!linkTo) return logoContent;
 
   return (
-    <Link to={linkTo} className="inline-flex items-center focus:outline-none group">
+    <Link to={linkTo} className="inline-flex items-center shrink-0 focus:outline-none group">
       {logoContent}
     </Link>
   );

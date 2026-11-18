@@ -22,6 +22,12 @@
     --coursera-border: #27334B;
   }
 
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
   body {
     @apply min-h-screen bg-[#080D1C] text-[#F8FAFC] font-sans selection:bg-[#FF6A00] selection:text-white antialiased;
     font-family: 'Inter', 'Noto Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, system-ui, sans-serif;
@@ -29,6 +35,17 @@
     overscroll-behavior-y: contain;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+}
+
+/* Ẩn thanh cuộn ngang mặc định xấu xí trên thanh tab/chip mobile */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Hỗ trợ Safe Area cho tai thỏ / Dynamic Island trên iOS & chế độ App toàn màn hình */

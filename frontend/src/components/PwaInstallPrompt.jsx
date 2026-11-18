@@ -213,33 +213,33 @@ export default function PwaInstallPrompt({ isOpen, onClose, onOpen }) {
     <>
       {/* 1. Compact Floating Bottom Banner dành riêng cho điện thoại (Android & iOS) */}
       {showMobileBanner && (
-        <div className="fixed bottom-3 left-3 right-3 z-40 pwa-safe-bottom md:hidden animate-in fade-in slide-in-from-bottom-4 duration-300">
-          <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-900/95 dark:bg-slate-900/95 text-white border border-[#FF6A00]/40 shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] mx-auto z-40 pwa-safe-bottom md:hidden animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-900/95 text-white border border-[#FF6A00]/40 shadow-2xl backdrop-blur-md">
             <img
               src="/icons/icon-192x192.png"
               alt="NexaLearn App"
-              className="w-11 h-11 rounded-xl shrink-0 border border-white/15"
+              className="w-9 h-9 rounded-xl shrink-0 border border-white/15"
             />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-extrabold truncate">Cài ứng dụng NexaLearn</p>
+              <p className="text-xs font-extrabold truncate">Cài App NexaLearn</p>
               <p className="text-[11px] text-slate-300 truncate">
                 {platform === 'ios'
-                  ? 'Học mượt toàn màn hình trên iPhone / iPad'
-                  : 'Cài nhanh về màn hình chính Android'}
+                  ? 'Học mượt toàn màn hình trên iPhone'
+                  : 'Cài nhanh về màn hình chính'}
               </p>
             </div>
             <button
               type="button"
               onClick={handleInstallClick}
               disabled={installing}
-              className="px-3 py-1.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white text-xs font-bold shrink-0 shadow-md shadow-orange-500/25 transition active:scale-95 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white text-[11px] font-bold shrink-0 whitespace-nowrap shadow-md shadow-orange-500/25 transition active:scale-95 cursor-pointer"
             >
               {canNativeInstall ? 'Cài ngay' : 'Hướng dẫn'}
             </button>
             <button
               type="button"
               onClick={handleDismissBanner}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
               aria-label="Đóng gợi ý cài ứng dụng"
             >
               <X className="w-4 h-4" />

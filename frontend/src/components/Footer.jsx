@@ -13,15 +13,15 @@ export default function Footer() {
   const { t } = useTranslation();
 
   return (
-    <footer className="border-t border-[#27334B] bg-[#080D1C] text-[#AAB5C8] text-xs py-12 mt-16 transition-colors">
+    <footer className="border-t border-[#27334B] bg-[#080D1C] text-[#AAB5C8] text-xs pt-10 pb-24 md:py-12 mt-12 sm:mt-16 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         
         {/* Main Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8">
           
           {/* Brand Col */}
-          <div className="md:col-span-2 space-y-4">
-            <NexaLogo variant="horizontal" size="lg" showSlogan={true} />
+          <div className="sm:col-span-2 space-y-4">
+            <NexaLogo variant="horizontal" size="lg" showSlogan={true} darkSurface />
             <p className="text-xs text-[#AAB5C8] leading-relaxed max-w-sm">
               {t('footerDesc')}
             </p>
@@ -75,14 +75,14 @@ export default function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-6 border-t border-[#27334B] flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
+        <div className="pt-6 border-t border-[#27334B] flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500 text-center sm:text-left">
           <p>© 2026 NexaLearn. {t('allRightsReserved')}</p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1 text-emerald-400">
-              <ShieldCheck className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>ISO 27001 & OWASP Top 10 Certified</span>
             </span>
-            <span>•</span>
+            <span className="hidden sm:inline">•</span>
             <span>Learn. Code. Grow.</span>
           </div>
         </div>
