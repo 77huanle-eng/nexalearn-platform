@@ -424,91 +424,44 @@ export default function CatalogPage() {
       {/* Mobile App Quick-Shortcuts Strip (< md) */}
       <MobileQuickShortcuts />
 
-      {/* ==================== 1. HERO BENTO BANNER (Desktop/Tablet Only) ==================== */}
-      <div className="hidden md:block relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#10182B] border border-[#27334B] text-white p-5 sm:p-10 lg:p-14 shadow-2xl">
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#FF6A00]/15 rounded-full blur-3xl pointer-events-none" />
+      {/* ==================== 1. UNIFIED HERO & AI COURSE DISCOVERY HUB ==================== */}
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0A101D] via-[#10182B] to-[#16213A] border border-orange-500/25 text-white p-3.5 sm:p-7 lg:p-8 shadow-2xl">
+        <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#FF6A00]/12 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 max-w-3xl space-y-3 sm:space-y-4">
-          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 sm:py-1.5 rounded-full bg-[#16213A] text-[11px] sm:text-xs font-bold tracking-wide text-[#FF9D1E] border border-[#27334B] shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-[#FF6A00] animate-pulse shrink-0" />
-            <span className="truncate">NexaLearn • Nền tảng học tập công nghệ AI</span>
-          </div>
-
-          <h1 className="text-2xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
-            Learn. Code. <span className="text-[#FF6A00]">Grow.</span>
-          </h1>
-
-          <p className="text-xs sm:text-base text-[#AAB5C8] font-normal leading-relaxed max-w-2xl">
-            Đột phá trải nghiệm học tập lập trình và công nghệ thế hệ mới cùng AI Code Diagnostics, chấm bài tự động Online Judge, phòng lab WebXR 3D và hệ thống chứng chỉ số NIST PQC.
-          </p>
-
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-2 sm:pt-4">
-            <button
-              onClick={() => {
-                const firstCourse = displayedCourses[0];
-                if (firstCourse?.id) {
-                  navigate(`/courses/${firstCourse.id}`);
-                } else {
-                  handleHeroScroll();
-                }
-              }}
-              className="px-4 sm:px-6 py-3 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white font-black text-xs sm:text-sm transition shadow-lg shadow-orange-500/25 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap active:scale-[0.98]"
-            >
-              <span>{t('learnNow')}</span>
-              <ArrowRight className="w-4 h-4 shrink-0" />
-            </button>
-            <button
-              onClick={handleHeroCategory}
-              className="px-4 sm:px-6 py-3 rounded-xl bg-[#16213A] hover:bg-[#27334B] text-[#F8FAFC] font-bold text-xs sm:text-sm border border-[#27334B] transition cursor-pointer whitespace-nowrap active:scale-[0.98]"
-            >
-              Chuyên Đề AI
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-6 sm:mt-10 pt-4 sm:pt-6 border-t border-[#27334B] flex flex-wrap items-center gap-x-4 gap-y-1.5 sm:gap-6 text-[11px] sm:text-xs text-[#AAB5C8]">
-          <span className="font-bold text-[#F8FAFC] uppercase tracking-wider text-[10px] sm:text-[11px] w-full sm:w-auto">
-            Đối tác công nghệ & học thuật:
-          </span>
-          <span className="font-bold tracking-wider opacity-90">Stanford Online</span>
-          <span className="font-bold tracking-wider opacity-90">Google Cloud</span>
-          <span className="font-bold tracking-wider opacity-90">IBM Research</span>
-          <span className="font-bold tracking-wider opacity-90">DeepLearning.AI</span>
-        </div>
-      </div>
-
-      {/* ==================== 1B. STUDENT SMART COURSE SEARCH & ON-DEMAND AI SYNTHESIS ==================== */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#16213A] to-[#1E293B] border border-orange-500/30 text-white p-3.5 sm:p-8 lg:p-9 shadow-2xl">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#FF6A00]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-
         <div className="relative z-10 space-y-3 sm:space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-[10px] sm:text-[11px] font-black tracking-wider uppercase text-[#FF9D1E]">
-              <Sparkles className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#FF6A00] animate-spin" />
-              <span>Hệ Thống Biên Soạn Khóa Học NexaLearn</span>
+          {/* Top Badge & Slogan */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-[10px] sm:text-[11px] font-black uppercase text-[#FF9D1E] tracking-wider">
+              <Sparkles className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#FF6A00] animate-pulse shrink-0" />
+              <span>NexaLearn AI Course Studio</span>
             </div>
-            <span className="text-xs text-slate-400 font-medium hidden sm:inline-block">
-              Học tập chủ động • Hệ thống tự động tổng hợp giáo trình, bài giảng & bài tập ôn luyện
-            </span>
+            <div className="hidden md:flex items-center gap-3 text-xs text-slate-400">
+              <span className="font-semibold text-slate-300">Đối tác học thuật:</span>
+              <span>Stanford Online</span>
+              <span>•</span>
+              <span>Google Cloud</span>
+              <span>•</span>
+              <span>DeepLearning.AI</span>
+            </div>
           </div>
 
-          <div className="space-y-1 sm:space-y-1.5">
-            <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2">
+          {/* Title & Concise Subtitle */}
+          <div className="space-y-1">
+            <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2">
               <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-[#FF6A00] shrink-0" />
-              <span>Bạn Muốn Học Gì? Hệ Thống Sẽ Biên Soạn Khóa Học Cho Bạn</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 font-normal leading-relaxed max-w-3xl line-clamp-2 sm:line-clamp-none">
-              Nhập bất kỳ môn học, kỹ năng hay lĩnh vực nào bạn quan tâm. Bạn có thể chọn học ngay các khóa học có sẵn, hoặc <strong>yêu cầu hệ thống tự động biên soạn khóa học riêng cho bạn</strong>!
+              <span>Bạn Muốn Học Gì Hôm Nay?</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 font-normal leading-relaxed max-w-2xl hidden sm:block">
+              Tìm kiếm các khóa học có sẵn hoặc yêu cầu hệ thống AI tự động tổng hợp giáo trình, bài giảng và bài tập ôn luyện theo đúng chuyên môn của bạn.
             </p>
           </div>
 
-          {/* Form Input + 2 Action Buttons */}
-          <form onSubmit={handleStudentSearch} className="pt-1 sm:pt-2 space-y-2 sm:space-y-3">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-[#0B1120]/80 border border-slate-700/80 shadow-inner focus-within:border-[#FF6A00] transition-colors">
-              <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1 sm:py-2 flex-1 min-w-0">
-                <Search className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 shrink-0" />
+          {/* Form Input + Action Buttons */}
+          <form onSubmit={handleStudentSearch} className="pt-0.5 space-y-2 sm:space-y-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-xl sm:rounded-2xl bg-[#070B14]/90 border border-slate-700/80 shadow-inner focus-within:border-[#FF6A00] transition-colors">
+              <div className="flex items-center gap-2 px-2.5 py-1 sm:py-2 flex-1 min-w-0">
+                <Search className="w-4 h-4 text-slate-400 shrink-0" />
                 <input
                   type="text"
                   value={agentInput}
@@ -522,33 +475,31 @@ export default function CatalogPage() {
                 />
               </div>
 
-              {/* Action Buttons: 2-col on mobile, flex-row on sm */}
+              {/* Action Buttons: 2 compact buttons side-by-side on mobile */}
               <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:gap-2 shrink-0">
-                {/* Action 1: Search Existing */}
                 <button
                   type="submit"
-                  className="px-3 sm:px-5 py-2 sm:py-3 rounded-lg sm:rounded-xl bg-[#16213A] hover:bg-[#202E50] text-slate-200 hover:text-white border border-slate-700 hover:border-slate-500 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
+                  className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-[#16213A] hover:bg-[#202E50] text-slate-200 hover:text-white border border-slate-700/80 hover:border-slate-500 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                 >
-                  <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300" />
+                  <Search className="w-3.5 h-3.5 text-slate-300" />
                   <span>Tìm Khóa</span>
                 </button>
 
-                {/* Action 2: Synthesize New Course On-Demand */}
                 <button
                   type="button"
                   onClick={() => handleStartSynthesis(agentInput)}
                   disabled={isSynthesizing || !agentInput.trim()}
-                  className="px-2.5 sm:px-6 py-2 sm:py-3 rounded-lg sm:rounded-xl bg-gradient-to-r from-[#FF6A00] to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white font-extrabold text-[11px] sm:text-sm shadow-xl shadow-orange-500/30 transition-all flex items-center justify-center gap-1 sm:gap-2 cursor-pointer disabled:opacity-50 active:scale-98 whitespace-nowrap"
-                  title="Hệ thống sẽ tự động tổng hợp và biên soạn ngay khóa học riêng cho bạn!"
+                  className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg sm:rounded-xl bg-gradient-to-r from-[#FF6A00] to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white font-extrabold text-xs shadow-md shadow-orange-500/25 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95 whitespace-nowrap"
+                  title="Hệ thống AI sẽ tự động tổng hợp và biên soạn ngay khóa học riêng cho bạn!"
                 >
                   {isSynthesizing ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" />
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                       <span>Đang Soạn...</span>
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
                       <span>Soạn Khóa AI</span>
                     </>
                   )}
@@ -558,16 +509,16 @@ export default function CatalogPage() {
 
             {/* In-Form Live Agent Status Banner */}
             {isSynthesizing && (
-              <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-orange-500/10 border border-orange-500/30 text-xs font-bold text-[#FF9D1E] shadow-xs animate-pulse">
+              <div className="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-xs font-bold text-[#FF9D1E] shadow-xs animate-pulse">
                 <Loader2 className="w-4 h-4 animate-spin text-[#FF6A00] shrink-0" />
                 <span>{t('agentScanning')} ({synthesizeProgress}%)</span>
               </div>
             )}
           </form>
 
-          {/* Quick Search Suggestions: Horizontal Swipe Row on Mobile */}
-          <div className="flex items-center gap-2 pt-1 text-xs overflow-x-auto no-scrollbar py-1">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 whitespace-nowrap">
+          {/* Quick Search Suggestions: Horizontal Swipe Row */}
+          <div className="flex items-center gap-2 pt-0.5 text-xs overflow-x-auto no-scrollbar py-0.5">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 whitespace-nowrap">
               Gợi ý:
             </span>
             {QUICK_PROMPT_SUGGESTIONS.map((suggestion) => (
@@ -575,7 +526,7 @@ export default function CatalogPage() {
                 key={suggestion}
                 type="button"
                 onClick={() => handleSuggestionClick(suggestion)}
-                className="px-3 py-1 rounded-full bg-[#1E293B] hover:bg-[#334155] text-slate-300 hover:text-white border border-slate-700/60 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0 active:scale-95"
+                className="px-2.5 py-1 rounded-full bg-[#16213A] hover:bg-[#202E50] text-slate-300 hover:text-white border border-slate-700/60 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0 active:scale-95"
               >
                 + {suggestion}
               </button>

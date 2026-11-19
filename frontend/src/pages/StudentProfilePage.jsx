@@ -873,7 +873,7 @@ export default function StudentProfilePage() {
       {/* 1. HERO HEADER PROFILE BANNER (CONTRAST GRADIENT & SHADOW-XL)            */}
       {/* ========================================================================= */}
       <div
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 border border-slate-800 text-white p-6 sm:p-8 shadow-xl"
+        className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 border border-slate-800 text-white p-4 sm:p-8 shadow-xl"
         style={{ background: 'linear-gradient(135deg, #0f172a 0%, #172554 50%, #1e1b4b 100%)' }}
       >
         {/* Background glow effects */}
@@ -882,7 +882,7 @@ export default function StudentProfilePage() {
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* Left: Avatar & Basic Identity */}
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5 text-center sm:text-left">
             <div
               className="relative group cursor-pointer"
               onClick={() => setAvatarModalOpen(true)}
@@ -894,16 +894,16 @@ export default function StudentProfilePage() {
                   alt={p.full_name || 'Học viên'}
                   referrerPolicy="no-referrer"
                   onError={() => setAvatarImgError(true)}
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover ring-4 ring-blue-500/40 shadow-2xl transition-all group-hover:brightness-75"
+                  className="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl object-cover ring-4 ring-blue-500/40 shadow-2xl transition-all group-hover:brightness-75"
                 />
               ) : (
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-[#FF6A00] to-orange-600 text-white font-black text-3xl sm:text-4xl flex items-center justify-center ring-4 ring-blue-500/40 shadow-2xl group-hover:brightness-95 transition-all select-none">
+                <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-[#FF6A00] to-orange-600 text-white font-black text-2xl sm:text-4xl flex items-center justify-center ring-4 ring-blue-500/40 shadow-2xl group-hover:brightness-95 transition-all select-none">
                   {initialLetter}
                 </div>
               )}
               <div className="absolute inset-0 rounded-2xl bg-black/50 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity duration-200 text-white">
-                <Camera className="w-6 h-6 text-white mb-1 drop-shadow" />
-                <span className="text-[11px] font-bold drop-shadow">Đổi Avatar</span>
+                <Camera className="w-5 h-5 sm:w-6 sm:h-6 text-white mb-1 drop-shadow" />
+                <span className="text-[10px] sm:text-[11px] font-bold drop-shadow">Đổi Avatar</span>
               </div>
               <button
                 type="button"
@@ -911,13 +911,13 @@ export default function StudentProfilePage() {
                   e.stopPropagation();
                   setAvatarModalOpen(true);
                 }}
-                className="absolute -top-2 -left-2 p-1.5 rounded-full bg-[#FF6A00] hover:bg-blue-600 text-white shadow-lg ring-2 ring-slate-900 transition flex items-center justify-center cursor-pointer"
+                className="absolute -top-1.5 -left-1.5 sm:-top-2 sm:-left-2 p-1.5 rounded-full bg-[#FF6A00] hover:bg-blue-600 text-white shadow-lg ring-2 ring-slate-900 transition flex items-center justify-center cursor-pointer"
                 title="Thay đổi ảnh đại diện"
               >
                 <Camera className="w-3.5 h-3.5" />
               </button>
               <span
-                className="absolute -bottom-2 -right-2 bg-emerald-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full ring-2 ring-slate-900 flex items-center gap-1 shadow-md"
+                className="absolute -bottom-1.5 -right-1.5 sm:-bottom-2 sm:-right-2 bg-emerald-500 text-white text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full ring-2 ring-slate-900 flex items-center gap-1 shadow-md"
                 title="Tài khoản đang hoạt động"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
@@ -925,9 +925,9 @@ export default function StudentProfilePage() {
               </span>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5 sm:space-y-2">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight drop-shadow-sm">
+                <h1 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight drop-shadow-sm">
                   {p.full_name || p.username || 'Học viên'}
                 </h1>
                 {Number(p.skill_score || 0) >= 85 && (p.enrolled_courses?.length || 0) > 0 && (
