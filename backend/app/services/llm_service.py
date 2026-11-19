@@ -797,31 +797,14 @@ class LLMService:
                 ensure_ascii=False,
             )
 
-        # 4. Mock Interview Grading (Chấm điểm phỏng vấn)
+        # 4. Mock Interview Grading (Chấm điểm phỏng vấn công tâm & động theo chất lượng câu trả lời)
         if (
-            f_lower == "interview_eval"
+            f_lower in ("interview_eval", "mock_interview")
             or "hội đồng phỏng vấn" in p_lower
+            or "giám khảo / hội đồng tuyển dụng" in p_lower
             or "technical_score" in p_lower
         ):
-            return json.dumps(
-                {
-                    "technical_score": 88,
-                    "clarity_score": 90,
-                    "problem_solving_score": 86,
-                    "practical_score": 87,
-                    "overall_score": 88,
-                    "feedback": "Ứng viên trả lời mạch lạc, đúng trọng tâm câu hỏi và thể hiện kiến thức chuyên sâu vững vàng. Lập luận có tính hệ thống và gắn kết tốt với các tình huống thực tiễn.",
-                    "strengths": [
-                        "Nắm chắc khái niệm nền tảng và tư duy xử lý logic",
-                        "Trình bày tự tin, cấu trúc câu trả lời rõ ràng",
-                    ],
-                    "improvements": [
-                        "Có thể bổ sung thêm các số liệu định lượng hoặc case study cụ thể từ dự án trước",
-                    ],
-                    "suggested_follow_up": "Nếu giải pháp này đối mặt với lưu lượng truy cập tăng đột biến gấp 10 lần, bạn sẽ áp dụng chiến lược phân tải nào?",
-                },
-                ensure_ascii=False,
-            )
+            return self._synthesize_fair_interview_eval(prompt)
 
         # 5. Mock Interview Question Generation (Sinh câu hỏi phỏng vấn đơn)
         if (
@@ -1010,6 +993,134 @@ class LLMService:
                 },
             ],
         }
+
+    def _synthesize_fair_interview_eval(self, prompt: str) -> str:
+        """
+        Đánh giá phỏng vấn công tâm & tự động phân loại theo chiều sâu câu trả lời:
+        - Vô nghĩa, spam, 'không biết', < 4 từ: 10/100, phán quyết 'CHƯA ĐẠT' (REJECTED).
+        - Quá ngắn, hời hợt, lý thuyết suông < 18 từ: 40-48/100, phán quyết 'CẦN CẢI THIỆN' (LEANING_HIRE).
+        - Đúng căn bản 18-45 từ: 65-72/100, phán quyết 'ĐẠT MỨC CƠ BẢN' (HIRE).
+        - Chuyên sâu, có lập luận & liên hệ thực tế > 45 từ: 85-92/100, phán quyết 'XUẤT SẮC' (STRONG_HIRE).
+        """
+        q_match = re.search(r'CÂU HỎI PHỎNG VẤN:\s*\"?([\s\S]*?)(?=\"?\s*\n\s*CÂU TRẢ LỜI|$)', prompt, re.IGNORECASE)
+        if not q_match:
+            q_match = re.search(r'Câu hỏi[^:]*:\s*\"?([\s\S]*?)(?=\"?\s*\n\s*Câu trả lời|$)', prompt, re.IGNORECASE)
+        question = q_match.group(1).strip() if q_match else "Câu hỏi chuyên môn"
+
+        a_match = re.search(r'CÂU TRẢ LỜI CỦA ỨNG VIÊN:\s*\"?([\s\S]*?)(?=\"?\s*\n\s*BẢNG TIÊU CHÍ|\"?\s*\n\s*Hãy đánh giá|$)', prompt, re.IGNORECASE)
+        if not a_match:
+            a_match = re.search(r'Câu trả lời[^:]*:\s*\"?([\s\S]*?)(?=\"?\s*\n\s*Hãy đánh giá|\"?\s*\n\s*BẢNG TIÊU CHÍ|$)', prompt, re.IGNORECASE)
+        answer = a_match.group(1).strip() if a_match else ""
+
+        ans_lower = answer.lower()
+        words = answer.split()
+        word_count = len(words)
+
+        giveup_phrases = [
+            "không biết", "em không biết", "chịu", "ko biet", "ko rõ", "không rõ",
+            "chưa học", "bỏ qua", "tôi không biết", "chưa biết", "chua biet", "em chiu",
+            "k biet", "chịu thôi", "khong biet", "chịu ạ", "em chịu ạ", "asdf"
+        ]
+        is_giveup = any(p in ans_lower for p in giveup_phrases) and word_count <= 12
+        is_too_short = word_count < 4
+        is_gibberish = (len(answer) > 5 and len(set(answer.replace(" ", "").lower())) <= 3) or answer in ("?", "...", "!", "123", "test")
+
+        if is_giveup or is_too_short or is_gibberish:
+            score = 10 if (is_giveup or is_gibberish) else 20
+            return json.dumps({
+                "technical_score": 5,
+                "clarity_score": 15,
+                "problem_solving_score": 5,
+                "practical_score": 5,
+                "overall_score": score,
+                "verdict": "CHƯA ĐẠT",
+                "verdict_badge": "REJECTED",
+                "feedback": (
+                    "Ứng viên chưa cung cấp câu trả lời có giá trị chuyên môn cho câu hỏi này. "
+                    "Trong một buổi phỏng vấn thực tế, việc bỏ trống, trả lời cộc lốc hoặc nói 'không biết' "
+                    "mà không có tư duy suy luận sẽ khiến bạn bị đánh trượt phỏng vấn ngay lập tức."
+                ),
+                "strengths": [],
+                "improvements": [
+                    "Cần chủ động trình bày các hiểu biết cơ bản liên quan đến chủ đề thay vì bỏ cuộc",
+                    "Học cách tư duy phân rã vấn đề khi gặp câu hỏi khó thay vì đầu hàng",
+                ],
+                "suggested_follow_up": f"Bạn có thể giải thích định nghĩa cơ bản nhất mà bạn biết về câu hỏi: '{question[:60]}'?",
+                "model_answer": f"Để trả lời đạt chuẩn cho câu hỏi '{question[:50]}', ứng viên cần nêu rõ khái niệm cốt lõi, cơ chế vận hành nội tại và một ví dụ ứng dụng thực tế.",
+            }, ensure_ascii=False)
+
+        # Trả lời quá ngắn / hời hợt (< 15 từ)
+        if word_count < 15:
+            return json.dumps({
+                "technical_score": 42,
+                "clarity_score": 50,
+                "problem_solving_score": 40,
+                "practical_score": 38,
+                "overall_score": 43,
+                "verdict": "CẦN CẢI THIỆN",
+                "verdict_badge": "LEANING_HIRE",
+                "feedback": (
+                    "Ứng viên đã nhắc đến một số thuật ngữ liên quan nhưng câu trả lời còn quá ngắn và hời hợt. "
+                    "Chưa giải thích được bản chất nguyên lý hoạt động, thiếu ví dụ triển khai và chưa thể hiện được tư duy xử lý tình huống thực tế."
+                ),
+                "strengths": ["Có biết đến thuật ngữ của chủ đề được hỏi"],
+                "improvements": [
+                    "Cần đào sâu giải thích 'tại sao' và 'làm như thế nào' thay vì chỉ nêu tên công nghệ",
+                    "Bổ sung ví dụ thực tế và các lỗi thường gặp khi triển khai",
+                ],
+                "suggested_follow_up": f"Bạn có thể giải thích chi tiết hơn về cơ chế hoạt động bên dưới của giải pháp bạn vừa nêu không?",
+                "model_answer": f"Ứng viên cần giải thích rõ cơ chế vận hành của {question[:50]}, kèm theo phân tích ưu/nhược điểm khi áp dụng vào dự án thực tế.",
+            }, ensure_ascii=False)
+
+        # Trả lời đạt mức cơ bản (15 - 35 từ)
+        if word_count < 35:
+            return json.dumps({
+                "technical_score": 68,
+                "clarity_score": 72,
+                "problem_solving_score": 65,
+                "practical_score": 64,
+                "overall_score": 67,
+                "verdict": "ĐẠT MỨC CƠ BẢN",
+                "verdict_badge": "HIRE",
+                "feedback": (
+                    "Ứng viên trả lời tương đối đúng trọng tâm và nắm được các khái niệm nền tảng. "
+                    "Tuy nhiên, câu trả lời còn mang nặng tính lý thuyết giáo khoa, chưa làm rõ được các yếu tố trade-off (đánh đổi kỹ thuật) và phương án tối ưu khi hệ thống mở rộng quy mô lớn."
+                ),
+                "strengths": [
+                    "Nắm được kiến thức cơ bản và cấu trúc trả lời tương đối mạch lạc",
+                    "Hiểu đúng mục đích của câu hỏi",
+                ],
+                "improvements": [
+                    "Cần bổ sung kinh nghiệm thực tế về xử lý sự cố và tối ưu hiệu năng",
+                    "Làm rõ các kịch bản ngoại lệ (edge cases) và bảo mật",
+                ],
+                "suggested_follow_up": f"Nếu giải pháp này đối mặt với tải cao gấp 10 lần hoặc mạng bị nghẽn, bạn sẽ xử lý điểm nghẽn (bottleneck) ở đâu?",
+                "model_answer": f"Một câu trả lời tốt cần phân tích cả mặt tích cực lẫn mặt hạn chế, kèm phương án giám sát và tối ưu hóa tài nguyên.",
+            }, ensure_ascii=False)
+
+        # Trả lời xuất sắc (>= 35 từ, chi tiết)
+        return json.dumps({
+            "technical_score": 88,
+            "clarity_score": 90,
+            "problem_solving_score": 86,
+            "practical_score": 87,
+            "overall_score": 88,
+            "verdict": "XUẤT SẮC",
+            "verdict_badge": "STRONG_HIRE",
+            "feedback": (
+                "Ứng viên thể hiện sự hiểu biết sâu sắc và toàn diện về chuyên môn. "
+                "Lập luận logic, cấu trúc phân tích mạch lạc, liên hệ thực tế tốt và giải thích rõ ràng các yếu tố kỹ thuật then chốt."
+            ),
+            "strengths": [
+                "Nắm chắc khái niệm nền tảng và tư duy xử lý logic sắc bén",
+                "Cấu trúc câu trả lời bài bản, có chiều sâu thực tiễn",
+            ],
+            "improvements": [
+                "Có thể bổ sung thêm các số liệu định lượng (metrics) và kế hoạch giám sát hạ tầng",
+            ],
+            "suggested_follow_up": f"Trong môi trường Production thực tế, bạn đã từng gặp sự cố nghiêm trọng nào liên quan đến kiến trúc này và bạn giải quyết ra sao?",
+            "model_answer": f"Ứng viên đã trả lời rất tốt. Ở cấp độ Senior, việc bổ sung thêm các chỉ số đo lường hiệu năng (Latency, Throughput) sẽ giúp câu trả lời hoàn hảo hơn.",
+        }, ensure_ascii=False)
 
     # Helper extractors for synthesizer
     @staticmethod

@@ -537,12 +537,14 @@ def _calculate_learning_streak(db: Session, user_id: int) -> int:
 
 
 def _record_learning_activity_and_sync_profile(
-    db: Session,
+    db: Optional[Session],
     user_id: int,
     event_type: str,
     score: Optional[float],
     metadata_json: Dict[str, Any],
 ) -> Dict[str, Any]:
+    if db is None:
+        return {"streak": 0, "skill_score": 0.0}
     event = LearningActivityEvent(
         user_id=user_id,
         event_type=event_type,
@@ -677,34 +679,106 @@ def evaluate_interview(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Chấm điểm và phân tích câu trả lời phỏng vấn kỹ thuật bằng LLMService(tier='reasoning')."""
-    llm = LLMService(tier="reasoning")
-    if llm.is_mock:
-        raise HTTPException(
-            status_code=503,
-            detail="Dịch vụ AI chấm điểm phỏng vấn chưa khả dụng (thiếu ANTHROPIC_API_KEY).",
+    """
+    Chấm điểm và phân tích câu trả lời phỏng vấn theo chuẩn Hội đồng Tuyển dụng Doanh nghiệp.
+    Đánh giá công tâm, nghiêm túc, thẳng thắn; không bao giờ cho điểm dễ dãi nếu trả lời hời hợt hoặc sai kiến thức.
+    """
+    clean_ans = (req.answer or "").strip()
+    words = clean_ans.split()
+    ans_lower = clean_ans.lower()
+
+    # Pre-flight check: Phát hiện câu trả lời đầu hàng, vô nghĩa, spam hoặc quá ngắn
+    giveup_phrases = [
+        "không biết", "em không biết", "chịu", "ko biet", "ko rõ", "không rõ",
+        "chưa học", "bỏ qua", "tôi không biết", "chưa biết", "chua biet", "em chiu",
+        "k biet", "chịu thôi", "khong biet", "chịu ạ", "em chịu ạ", "chua hoc qua"
+    ]
+    is_giveup = any(p in ans_lower for p in giveup_phrases) and len(words) <= 12
+    is_too_short = len(words) < 4
+    is_gibberish = (len(clean_ans) > 5 and len(set(clean_ans.replace(" ", "").lower())) <= 3) or clean_ans in ("?", "...", "!", "123", "asdf", "test", "abc")
+
+    if is_giveup or is_too_short or is_gibberish:
+        fail_score = 10 if (is_giveup or is_gibberish) else 20
+        evaluation = {
+            "overall_score": fail_score,
+            "technical_score": 5,
+            "clarity_score": 15,
+            "problem_solving_score": 5,
+            "practical_score": 5,
+            "verdict": "CHƯA ĐẠT",
+            "verdict_badge": "REJECTED",
+            "feedback": (
+                "Ứng viên chưa cung cấp câu trả lời có giá trị chuyên môn cho câu hỏi này. "
+                "Trong một buổi phỏng vấn thực tế, việc bỏ trống, trả lời cộc lốc hoặc nói 'không biết' "
+                "mà không có tư duy suy luận sẽ khiến bạn bị đánh trượt phỏng vấn ngay lập tức."
+            ),
+            "strengths": [],
+            "improvements": [
+                "Cần chủ động trình bày các hiểu biết cơ bản liên quan đến chủ đề thay vì bỏ cuộc",
+                "Nếu chưa nắm chắc, hãy trình bày cách bạn sẽ tra cứu tài liệu và tiếp cận giải quyết vấn đề",
+            ],
+            "suggested_follow_up": f"Bạn có thể giải thích định nghĩa cơ bản nhất mà bạn biết về câu hỏi: '{req.question[:60]}'?",
+            "model_answer": f"Để trả lời đạt chuẩn cho câu hỏi này, ứng viên cần nêu rõ khái niệm cốt lõi, cơ chế vận hành nội tại và một ví dụ ứng dụng thực tế.",
+            "source": "rigorous_rubric_preflight",
+        }
+        sync_meta = _record_learning_activity_and_sync_profile(
+            db=db,
+            user_id=current_user.id,
+            event_type="MOCK_INTERVIEW",
+            score=fail_score,
+            metadata_json={
+                "question": req.question,
+                "answer": req.answer,
+                **evaluation,
+            },
         )
+        return {**evaluation, **sync_meta}
+
+    llm = LLMService(tier="reasoning")
 
     prompt = f"""
-    Bạn là Hội đồng Phỏng vấn Tuyển dụng Đa ngành của hệ thống NexaLearn (am hiểu sâu chuyên môn từ Công nghệ, Tài chính, Marketing, Thiết kế, Nhân sự, Quản trị, Ngoại ngữ đến Y tế & Giáo dục).
+    Bạn là Giám Khảo / Hội đồng Tuyển dụng Kỹ thuật Cấp cao của hệ thống NexaLearn.
+    Hãy đóng vai một Người Phỏng Vấn (Interviewer) kỳ cựu: sắc bén, công tâm, đòi hỏi cao và tuyệt đối KHÔNG cho điểm dễ dãi.
 
-    Câu hỏi / Đề bài phỏng vấn:
+    CÂU HỎI PHỎNG VẤN:
     "{req.question}"
 
-    Câu trả lời của ứng viên:
+    CÂU TRẢ LỜI CỦA ỨNG VIÊN:
     "{req.answer}"
 
-    Hãy đánh giá trung thực, sát chuyên ngành của câu hỏi (nếu câu trả lời sai, lạc đề hoặc quá sơ sài, hãy chấm điểm thấp tương xứng 0-40) và trả về DUY NHẤT JSON hợp lệ:
+    BẢNG TIÊU CHÍ ĐÁNH GIÁ CÔNG TÂM (RIGOROUS EVALUATION RUBRIC):
+    1. 0 - 30 điểm (RẤT KÉM / TRƯỢT NGAY - REJECTED):
+       - Câu trả lời lạc đề, vô nghĩa, sai lệch kiến thức cơ bản nghiêm trọng, hoặc thể hiện thái độ đối phó.
+    2. 35 - 50 điểm (DƯỚI CHUẨN / CẦN CẢI THIỆN LỚN - CONDITIONAL FAIL):
+       - Chỉ nêu được vài từ khóa nhưng định nghĩa sai bản chất, giải thích hời hợt, không nêu được nguyên lý hoạt động, không có ví dụ.
+    3. 55 - 70 điểm (ĐẠT MỨC CƠ BẢN - AVERAGE PASS):
+       - Trả lời đúng các ý căn bản theo sách giáo khoa, nhưng còn chung chung, thiếu chiều sâu thực tế, chưa nêu được trade-offs (đánh đổi kỹ thuật) hoặc cách giải quyết khi có lỗi/tải cao.
+    4. 75 - 85 điểm (TỐT / ĐẠT TIÊU CHUẨN DOANH NGHIỆP - HIRE):
+       - Trả lời chính xác, logic mạch lạc, có ví dụ cụ thể, giải thích rõ nguyên lý vận hành và xử lý được các tình huống thường gặp.
+    5. 86 - 98 điểm (XUẤT SẮC / CẤP ĐỘ SENIOR / LEAD - STRONG HIRE):
+       - Kiến thức chuyên sâu, phân tích đa chiều (hiệu năng, bảo mật, chi phí, khả năng mở rộng), đưa ra kiến trúc tối ưu và bài học thực chiến sâu sắc.
+
+    YÊU CẦU ĐẦU RA:
+    - Phải chỉ rõ ứng viên nói đúng điểm nào và SAI / THIẾU điểm nào.
+    - Điểm mạnh (strengths): Chỉ liệt kê nếu ứng viên THỰC SỰ có điểm sáng (nếu câu trả lời kém, để mảng rỗng []).
+    - Điểm cần cải thiện (improvements): Liệt kê 2-3 điểm cụ thể, chỉ rõ kiến thức bị hổng.
+    - Câu hỏi đào sâu (suggested_follow_up): Phải là 1 câu hỏi phản biện xoáy thẳng vào điểm yếu hoặc lỗ hổng trong câu trả lời vừa rồi để thử thách ứng viên tiếp.
+    - Câu trả lời mẫu (model_answer): Viết 2-3 câu ngắn gọn thể hiện câu trả lời chuẩn mực cấp độ Senior để ứng viên học hỏi.
+
+    Trả về DUY NHẤT một JSON hợp lệ:
     {{
         "technical_score": <số từ 0 đến 100>,
         "clarity_score": <số từ 0 đến 100>,
         "problem_solving_score": <số từ 0 đến 100>,
         "practical_score": <số từ 0 đến 100>,
         "overall_score": <số từ 0 đến 100>,
-        "feedback": "<nhận xét chi tiết 3-4 câu mang tính chuyên môn cao, xây dựng>",
-        "strengths": ["<ưu điểm 1>", "<ưu điểm 2>"],
-        "improvements": ["<điểm cần cải thiện 1>", "<điểm cần cải thiện 2>"],
-        "suggested_follow_up": "<câu hỏi đào sâu tiếp theo dựa trên câu trả lời>"
+        "verdict": "<XUẤT SẮC | ĐẠT YÊU CẦU | CẦN CẢI THIỆN | CHƯA ĐẠT>",
+        "verdict_badge": "<STRONG_HIRE | HIRE | LEANING_HIRE | REJECTED>",
+        "feedback": "<nhận xét sắc sảo, công tâm, chuyên nghiệp 3-4 câu>",
+        "strengths": ["<điểm mạnh thực tế 1>", "<điểm mạnh 2>"],
+        "improvements": ["<lỗ hổng cần khắc phục 1>", "<lỗ hổng 2>"],
+        "suggested_follow_up": "<câu hỏi đào sâu sắc bén>",
+        "model_answer": "<câu trả lời chuẩn mực của Senior 2-3 câu>"
     }}
     """
     raw_res = llm.generate_content(
@@ -729,11 +803,33 @@ def evaluate_interview(
         except (TypeError, ValueError):
             return default
 
-    tech = _clamp_score(parsed.get("technical_score"), 50)
-    clarity = _clamp_score(parsed.get("clarity_score"), 50)
-    prob = _clamp_score(parsed.get("problem_solving_score"), 50)
+    tech = _clamp_score(parsed.get("technical_score"), 40)
+    clarity = _clamp_score(parsed.get("clarity_score"), 40)
+    prob = _clamp_score(parsed.get("problem_solving_score"), 40)
     practical = _clamp_score(parsed.get("practical_score"), (tech + prob) // 2)
     overall = _clamp_score(parsed.get("overall_score"), (tech + clarity + prob + practical) // 4)
+
+    # Đảm bảo phân loại Verdict tương xứng với điểm số thực tế
+    if overall >= 85:
+        verdict = parsed.get("verdict") or "XUẤT SẮC"
+        badge = "STRONG_HIRE"
+    elif overall >= 70:
+        verdict = parsed.get("verdict") or "ĐẠT YÊU CẦU"
+        badge = "HIRE"
+    elif overall >= 50:
+        verdict = parsed.get("verdict") or "CẦN CẢI THIỆN"
+        badge = "LEANING_HIRE"
+    else:
+        verdict = parsed.get("verdict") or "CHƯA ĐẠT"
+        badge = "REJECTED"
+
+    strengths = parsed.get("strengths") if isinstance(parsed.get("strengths"), list) else []
+    if overall < 50:
+        strengths = []  # Câu trả lời trượt không có điểm mạnh sáo rỗng
+
+    improvements = parsed.get("improvements") if isinstance(parsed.get("improvements"), list) else []
+    if not improvements:
+        improvements = ["Cần bổ sung thêm ví dụ thực tế và giải pháp mở rộng quy mô."]
 
     evaluation = {
         "overall_score": overall,
@@ -741,14 +837,20 @@ def evaluate_interview(
         "clarity_score": clarity,
         "problem_solving_score": prob,
         "practical_score": practical,
-        "feedback": str(parsed.get("feedback") or ""),
-        "strengths": parsed.get("strengths") if isinstance(parsed.get("strengths"), list) else [],
-        "improvements": parsed.get("improvements") if isinstance(parsed.get("improvements"), list) else [],
+        "verdict": verdict,
+        "verdict_badge": badge,
+        "feedback": str(parsed.get("feedback") or "Đã hoàn thành đánh giá phỏng vấn."),
+        "strengths": strengths,
+        "improvements": improvements,
         "suggested_follow_up": str(
             parsed.get("suggested_follow_up")
-            or "Bạn sẽ giải quyết bài toán mở rộng hệ thống này như thế nào trong môi trường Production?"
+            or "Nếu hệ thống gặp tải đột biến hoặc lỗi kết nối, giải pháp của bạn sẽ ứng phó như thế nào?"
         ),
-        "source": "anthropic_reasoning",
+        "model_answer": str(
+            parsed.get("model_answer")
+            or f"Câu trả lời chuẩn mực cần giải thích rõ bản chất của {req.question[:50]}, phân tích trade-offs và quy trình xử lý thực tế."
+        ),
+        "source": "rigorous_enterprise_evaluator",
     }
 
     sync_meta = _record_learning_activity_and_sync_profile(

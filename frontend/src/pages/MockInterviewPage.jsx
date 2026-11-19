@@ -1595,17 +1595,29 @@ export default function MockInterviewPage() {
       }
       setStage1Result({
         score,
+        verdict: res.verdict || (score >= 70 ? 'Đạt Yêu Cầu' : score >= 50 ? 'Cần Cải Thiện' : 'Chưa Đạt'),
+        verdict_badge: res.verdict_badge || (score >= 85 ? 'STRONG_HIRE' : score >= 70 ? 'HIRE' : score >= 50 ? 'LEANING_HIRE' : 'REJECTED'),
         feedback: res.feedback || 'Đã hoàn tất phân tích câu trả lời mở đầu.',
         strengths: Array.isArray(res.strengths) ? res.strengths : [],
         improvements: Array.isArray(res.improvements) ? res.improvements : [],
+        model_answer: res.model_answer || '',
       });
-      markStageCompleted(1);
-      syncInterviewRewards();
-      addToast({
-        type: 'success',
-        title: 'Hoàn Thành Giai Đoạn 1 • Đã Mở Khóa Giai Đoạn 2!',
-        message: `Điểm mở đầu đạt: ${score}/100. Bạn đã mở khóa Giai đoạn 2: Chuyên Môn Cốt Lõi!`,
-      });
+
+      if (score >= 50) {
+        markStageCompleted(1);
+        syncInterviewRewards();
+        addToast({
+          type: 'success',
+          title: 'Hoàn Thành Giai Đoạn 1 • Đã Mở Khóa Giai Đoạn 2!',
+          message: `Điểm mở đầu đạt: ${score}/100. Bạn đã mở khóa Giai đoạn 2: Chuyên Môn Cốt Lõi!`,
+        });
+      } else {
+        addToast({
+          type: 'warning',
+          title: `Chưa Đạt Yêu Cầu Giai Đoạn 1 (${score}/100)`,
+          message: 'Phần giới thiệu chưa đạt tiêu chuẩn phỏng vấn. Bạn nên xem nhận xét của Interviewer và thử lại.',
+        });
+      }
     } catch (err) {
       const errMsg = parseFastAPIError(err);
       setStage1Error(errMsg);
@@ -1669,18 +1681,26 @@ export default function MockInterviewPage() {
       };
 
       setEvaluationResult(fullResult);
-      markStageCompleted(2);
 
       const updatedHistory = [fullResult, ...history.slice(0, 19)];
       setHistory(updatedHistory);
       localStorage.setItem('nexalearn_mock_interview_history', JSON.stringify(updatedHistory));
-      syncInterviewRewards();
 
-      addToast({
-        type: 'success',
-        title: 'Hoàn Thành Giai Đoạn 2 • Đã Mở Khóa Giai Đoạn 3!',
-        message: `Tổng điểm chuyên môn: ${overallScore}/100. Bạn có thể chuyển sang Giai đoạn 3!`,
-      });
+      if (overallScore >= 50) {
+        markStageCompleted(2);
+        syncInterviewRewards();
+        addToast({
+          type: 'success',
+          title: `Giai Đoạn 2: ${fullResult.verdict || 'Đạt Yêu Cầu'} (${overallScore}/100)`,
+          message: 'Đã hoàn thành đánh giá chuyên môn 5 trục. Bạn có thể chuyển sang Giai đoạn 3!',
+        });
+      } else {
+        addToast({
+          type: 'warning',
+          title: `Chưa Đạt Tiêu Chuẩn Phỏng Vấn (${overallScore}/100)`,
+          message: 'Câu trả lời chưa đạt yêu cầu của Hội đồng tuyển dụng. Hãy đọc kỹ nhận xét và luyện tập lại câu này!',
+        });
+      }
     } catch (err) {
       addToast({
         type: 'error',
@@ -1716,13 +1736,21 @@ export default function MockInterviewPage() {
           stdout: '',
           stderr: '',
         });
-        markStageCompleted(3);
-        syncInterviewRewards();
-        addToast({
-          type: 'success',
-          title: 'Hoàn Thành Giai Đoạn 3 • Đã Mở Khóa Giai Đoạn 4!',
-          message: `Điểm Case Study: ${score}/100. Bạn đã mở khóa Giai đoạn 4: Q&A Doanh Nghiệp!`,
-        });
+        if (score >= 50) {
+          markStageCompleted(3);
+          syncInterviewRewards();
+          addToast({
+            type: 'success',
+            title: 'Hoàn Thành Giai Đoạn 3 • Đã Mở Khóa Giai Đoạn 4!',
+            message: `Điểm Case Study: ${score}/100. Bạn đã mở khóa Giai đoạn 4: Q&A Doanh Nghiệp!`,
+          });
+        } else {
+          addToast({
+            type: 'warning',
+            title: `Bài Thực Hành Chưa Đạt (${score}/100)`,
+            message: 'Giải pháp của bạn chưa đáp ứng yêu cầu thực tế. Hãy rà soát lại phương án và thử lại!',
+          });
+        }
       } catch (err) {
         const errMsg = parseFastAPIError(err);
         setCodeReviewError(errMsg);
@@ -2587,8 +2615,22 @@ export default function MockInterviewPage() {
                   <span>Biểu Đồ Radar Đánh Giá 5 Trục Tuyển Dụng</span>
                 </h3>
                 {evaluationResult && (
-                  <span className="text-xs font-extrabold text-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900">
-                    {evaluationResult.overall_score >= 80 ? 'Đạt Chuẩn Offer' : 'Cần Rèn Luyện'}
+                  <span className={`text-[11px] font-black px-3 py-1 rounded-full border transition ${
+                    evaluationResult.overall_score >= 85
+                      ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-800'
+                      : evaluationResult.overall_score >= 70
+                      ? 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/80 border-blue-300 dark:border-blue-800'
+                      : evaluationResult.overall_score >= 50
+                      ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/80 border-amber-300 dark:border-amber-800'
+                      : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-800'
+                  }`}>
+                    {evaluationResult.overall_score >= 85
+                      ? '🟢 Đạt Chuẩn Senior (Strong Hire)'
+                      : evaluationResult.overall_score >= 70
+                      ? '🔵 Đạt Yêu Cầu (Hire)'
+                      : evaluationResult.overall_score >= 50
+                      ? '🟡 Cần Cải Thiện (Leaning Hire)'
+                      : '🔴 Chưa Đạt Tiêu Chuẩn (Rejected)'}
                   </span>
                 )}
               </div>
@@ -2673,6 +2715,21 @@ export default function MockInterviewPage() {
                   </button>
                 </div>
 
+                {/* Honest Warning Alert if Score < 50 */}
+                {evaluationResult.overall_score < 50 && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <h4 className="text-xs font-bold text-rose-900 dark:text-rose-200">
+                        Phán Quyết: Chưa Đạt Tiêu Chuẩn Phỏng Vấn ({evaluationResult.overall_score}/100)
+                      </h4>
+                      <p className="text-[11px] text-rose-700 dark:text-rose-300 leading-relaxed">
+                        Hội đồng tuyển dụng đánh giá câu trả lời chưa có đủ nội dung chuyên môn hoặc còn nhiều lỗ hổng. Hãy đọc kỹ nhận xét và xem câu trả lời mẫu của Senior bên dưới để rèn luyện lại.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800">
                   {evaluationResult.feedback}
                 </p>
@@ -2707,6 +2764,19 @@ export default function MockInterviewPage() {
                   </div>
                 )}
 
+                {/* Model Answer for Senior Reference */}
+                {evaluationResult.model_answer && (
+                  <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 space-y-2">
+                    <div className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+                      <Wand2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <span>Gợi Ý Câu Trả Lời Chuẩn Mực Cấp Độ Senior:</span>
+                    </div>
+                    <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed bg-white/80 dark:bg-slate-900/80 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/60 font-mono">
+                      {evaluationResult.model_answer}
+                    </p>
+                  </div>
+                )}
+
                 {/* Suggested Follow-up Question */}
                 {evaluationResult.suggested_follow_up && (
                   <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 space-y-2">
@@ -2737,6 +2807,21 @@ export default function MockInterviewPage() {
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
+                )}
+
+                {/* Nút Thử Lại nếu điểm chưa cao */}
+                {evaluationResult.overall_score < 70 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTranscript('');
+                      setEvaluationResult(null);
+                    }}
+                    className="w-full py-2.5 rounded-2xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Luyện tập lại câu này để cải thiện điểm số</span>
+                  </button>
                 )}
 
                 {/* Nút chuyển tiếp sang Giai đoạn 3 (đã mở khóa sau khi hoàn thành Giai đoạn 2) */}
