@@ -48,7 +48,9 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
 
-    # n8n
+    # Native Backend Automation (Disabled n8n, 100% Native Backend Processing)
+    USE_N8N: bool = False
+    PREFER_DIRECT_LLM: bool = True
     N8N_WEBHOOK_URL: str = "http://localhost:5888/webhook/ai-agent-delivery"
     N8N_AI_HUB_WEBHOOK_URL: str = "http://localhost:5888/webhook/claude-ai-hub"
     N8N_WEBHOOK_SECRET: str = ""

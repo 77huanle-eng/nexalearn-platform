@@ -258,21 +258,21 @@ export default function AdminDashboard() {
           ? {
             ...prev,
             at_risk_students: (prev.at_risk_students || []).map((s) =>
-              s.id === studentId ? { ...s, action_status: 'n8n Workflow Sent' } : s
+              s.id === studentId ? { ...s, action_status: 'Backend Intervention Sent' } : s
             ),
           }
           : prev
       );
       addToast({
         type: 'success',
-        title: 'Kích Hoạt n8n Delivery Thật',
-        message: res.message || `Đã kích hoạt luồng tự động hóa n8n thành công cho học viên ${studentName}!`,
+        title: 'Kích Hoạt Hỗ Trợ Học Viên',
+        message: res.message || `Đã kích hoạt luồng hỗ trợ học viên thành công cho ${studentName}!`,
         duration: 3500,
       });
     } catch (err) {
       addToast({
         type: 'error',
-        title: 'Lỗi kích hoạt n8n',
+        title: 'Lỗi kích hoạt hỗ trợ',
         message: parseFastAPIError(err),
       });
     } finally {
@@ -447,25 +447,13 @@ export default function AdminDashboard() {
             <Sparkles className="w-4 h-4" />
             <span>Mở Trung Tâm Cào Học Liệu</span>
           </button>
-          {n8nUrl ? (
-            <a
-              href={n8nUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="px-6 py-3 rounded-xl bg-[#090E1A] hover:bg-[#16213A] text-slate-300 hover:text-white border border-slate-700 hover:border-orange-500/50 text-xs font-bold transition flex items-center justify-center gap-2"
-            >
-              <span>Mở n8n Automation Portal</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          ) : (
-            <button
-              onClick={fetchDashboardData}
-              className="px-6 py-3 rounded-xl bg-[#090E1A] hover:bg-[#16213A] text-slate-300 hover:text-white border border-slate-700 hover:border-orange-500/50 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Làm Mới Telemetry & Stats</span>
-            </button>
-          )}
+          <button
+            onClick={fetchDashboardData}
+            className="px-6 py-3 rounded-xl bg-[#090E1A] hover:bg-[#16213A] text-slate-300 hover:text-white border border-slate-700 hover:border-orange-500/50 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Làm Mới Telemetry & Backend Stats</span>
+          </button>
         </div>
       </div>
 
@@ -633,7 +621,7 @@ export default function AdminDashboard() {
                       className="px-3 py-1.5 rounded-lg bg-[#0056D2] hover:bg-[#00419e] text-white text-[11px] font-bold transition flex items-center gap-1.5 ml-auto shadow-xs disabled:opacity-50 cursor-pointer"
                     >
                       <Send className="w-3 h-3" />
-                      <span>{interveningStudentId === st.id ? 'Đang kích hoạt n8n...' : 'Kích Hoạt n8n Can Thiệp'}</span>
+                      <span>{interveningStudentId === st.id ? 'Đang kích hoạt...' : 'Kích Hoạt Can Thiệp'}</span>
                     </button>
                   </td>
                 </tr>

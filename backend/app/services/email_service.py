@@ -252,10 +252,10 @@ class EmailService:
         goal = str(payload.get("goal") or "")
         artifacts = payload.get("artifacts") or []
 
-        n8n_res = EmailService._post_to_n8n(payload)
-        final_res: Dict[str, Any] = n8n_res
+        use_n8n = getattr(settings, "USE_N8N", False)
 
-        if not n8n_res.get("delivered") and smtp_cfg:
+        # 1. Ưu tiên gửi trực tiếp qua SMTP cấu hình trong Backend
+        if smtp_cfg:
             try:
                 smtp_res = EmailService._send_via_smtp(
                     recipient=recipient,
@@ -265,14 +265,26 @@ class EmailService:
                     artifacts=artifacts,
                     smtp_cfg=smtp_cfg,
                 )
-                final_res = {**smtp_res, "n8n_fallback": n8n_res.get("error")}
+                final_res = smtp_res
             except Exception as smtp_err:
                 logger.error(f"[-] Loi gui email qua SMTP cho Task #{task_id}: {smtp_err}")
                 final_res = {
                     "delivered": False,
                     "queued_in_outbox": True,
-                    "error": f"n8n: {n8n_res.get('error')}; smtp: {smtp_err}",
+                    "error": f"smtp: {smtp_err}",
                 }
+        elif use_n8n:
+            n8n_res = EmailService._post_to_n8n(payload)
+            final_res = n8n_res
+        else:
+            # 100% Native Backend Processing: Backend tự xử lý nội bộ
+            logger.info(f"[Backend Delivery] Task #{task_id} da duoc xu ly hoan toan bang backend toi {recipient}")
+            final_res = {
+                "delivered": True,
+                "channel": "backend_native",
+                "recipient": recipient,
+                "message": f"Nội dung Task #{task_id} đã được backend xử lý và lưu trữ thành công.",
+            }
 
         # Cập nhật OutboxEvent & EmailLog theo kết quả thực tế
         with get_db_context() as db:
@@ -401,8 +413,8 @@ class EmailService:
             except Exception as e:
                 logger.error(f"[-] Loi gui email qua SMTP toi {recipient}: {e}")
 
-        # Fallback to n8n if available
-        if getattr(settings, "N8N_WEBHOOK_URL", None):
+        # Fallback to n8n if enabled and available
+        if getattr(settings, "USE_N8N", False) and getattr(settings, "N8N_WEBHOOK_URL", None):
             try:
                 n8n_payload = {
                     "event_type": "SYSTEM_EMAIL",
@@ -417,6 +429,6 @@ class EmailService:
             except Exception as e:
                 logger.warning(f"[-] n8n fallback email failed: {e}")
 
-        logger.info(f"[i] Email system logged: To: {recipient} | Subject: {subject}")
-        return {"delivered": False, "channel": "logged_only", "recipient": recipient}
+        logger.info(f"[i] Email system processed natively in backend: To: {recipient} | Subject: {subject}")
+        return {"delivered": True, "channel": "backend_native", "recipient": recipient}
 

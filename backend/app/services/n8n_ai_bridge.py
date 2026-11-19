@@ -284,9 +284,9 @@ def trigger_n8n_claude(
         - Thành công: `{"success": True, "fallback_needed": False, "action": ..., "data": ..., "finops_telemetry": {...}, "error": None}`
         - Lỗi / offline: `{"success": False, "fallback_needed": True, "error": str(e), "data": None, "action": ..., "finops_telemetry": None}`
     """
-    # Nếu người dùng cấu hình PREFER_DIRECT_LLM=True thì bỏ qua n8n để gọi AI trực tiếp với độ trễ thấp nhất
-    if str(os.environ.get("PREFER_DIRECT_LLM", "")).lower() in ("1", "true", "yes"):
-        return _build_offline_fallback(action=action, exc=RuntimeError("PREFER_DIRECT_LLM is enabled for instant response"))
+    # 100% Native Backend Processing: Bỏ qua hoàn toàn n8n, gọi AI trực tiếp trong backend với độ trễ 0ms
+    if not getattr(settings, "USE_N8N", False) or str(os.environ.get("PREFER_DIRECT_LLM", "1")).lower() in ("1", "true", "yes"):
+        return _build_offline_fallback(action=action, exc=RuntimeError("n8n disabled; processed 100% natively via backend LLMService"))
 
     webhook_url, body_bytes, headers = _build_signed_request(
         action=action,
@@ -329,9 +329,9 @@ async def atrigger_n8n_claude(
     """
     Phiên bản bất đồng bộ (async) của `trigger_n8n_claude` dành cho các FastAPI async routes.
     """
-    # Nếu người dùng cấu hình PREFER_DIRECT_LLM=True thì bỏ qua n8n để gọi AI trực tiếp với độ trễ thấp nhất
-    if str(os.environ.get("PREFER_DIRECT_LLM", "")).lower() in ("1", "true", "yes"):
-        return _build_offline_fallback(action=action, exc=RuntimeError("PREFER_DIRECT_LLM is enabled for instant response"))
+    # 100% Native Backend Processing: Bỏ qua hoàn toàn n8n, gọi AI trực tiếp trong backend với độ trễ 0ms
+    if not getattr(settings, "USE_N8N", False) or str(os.environ.get("PREFER_DIRECT_LLM", "1")).lower() in ("1", "true", "yes"):
+        return _build_offline_fallback(action=action, exc=RuntimeError("n8n disabled; processed 100% natively via backend LLMService"))
 
     webhook_url, body_bytes, headers = _build_signed_request(
         action=action,
