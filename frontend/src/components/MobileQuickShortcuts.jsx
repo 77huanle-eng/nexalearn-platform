@@ -61,7 +61,7 @@ export default function MobileQuickShortcuts() {
   ];
 
   return (
-    <div className="md:hidden -mx-1 px-1">
+    <div className="md:hidden w-full overflow-hidden">
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
         {shortcuts.map((item) => {
           const Icon = item.icon;

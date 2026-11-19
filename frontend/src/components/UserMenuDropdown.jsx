@@ -77,7 +77,7 @@ export default function UserMenuDropdown() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer select-none focus:outline-none"
+        className="flex items-center gap-1 sm:gap-1.5 p-0.5 sm:p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer select-none focus:outline-none"
         aria-expanded={isOpen}
         title={t('accountSettings', 'Menu tài khoản')}
       >
@@ -88,15 +88,15 @@ export default function UserMenuDropdown() {
             alt={fullName}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="w-9 h-9 rounded-full object-cover ring-2 ring-blue-500/20"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-2 ring-blue-500/20"
           />
         ) : (
-          <div className="w-9 h-9 rounded-full bg-[#FF6A00] text-white font-extrabold flex items-center justify-center text-sm shadow-xs ring-2 ring-blue-500/20">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#FF6A00] text-white font-extrabold flex items-center justify-center text-xs sm:text-sm shadow-xs ring-2 ring-blue-500/20">
             {initialLetter}
           </div>
         )}
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${isOpen ? 'rotate-180 text-[#FF6A00]' : ''
+          className={`hidden sm:block w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${isOpen ? 'rotate-180 text-[#FF6A00]' : ''
             }`}
         />
       </button>
@@ -105,7 +105,7 @@ export default function UserMenuDropdown() {
           DROPDOWN MENU: THẢ XUỐNG CHUẨN NEXALEARN
           ========================================================================= */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-24px)] z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-20px)] z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
 
           {/* 1. Header: Thông tin tài khoản */}
           <div

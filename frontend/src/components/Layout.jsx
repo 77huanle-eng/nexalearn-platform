@@ -336,13 +336,13 @@ export default function Layout() {
           : 'bg-white/95 border-slate-200 backdrop-blur-xl'
           }`}
       >
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-4">
           {/* Left: Sidebar Toggle & Brand */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className={`p-2 rounded-xl transition cursor-pointer shrink-0 select-none flex items-center justify-center ${isSidebarOpen
+              className={`p-1.5 sm:p-2 rounded-xl transition cursor-pointer shrink-0 select-none flex items-center justify-center ${isSidebarOpen
                 ? 'bg-[#FF6A00] text-white shadow-md shadow-orange-500/25 ring-2 ring-orange-400'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#FF6A00]'
                 }`}
@@ -428,7 +428,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => setMobileSearchOpen((prev) => !prev)}
-              className={`md:hidden p-2 rounded-full transition flex items-center justify-center cursor-pointer ${mobileSearchOpen
+              className={`md:hidden p-1.5 sm:p-2 rounded-full transition flex items-center justify-center cursor-pointer ${mobileSearchOpen
                 ? 'bg-orange-500/15 text-[#FF6A00]'
                 : 'text-slate-500 dark:text-slate-400 hover:text-[#FF6A00] hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
@@ -515,15 +515,15 @@ export default function Layout() {
               </button>
             )}
 
-            {/* Nexa AI Copilot Trigger (✨) */}
+            {/* Nexa AI Copilot Trigger (✨) - Hidden on mobile (< sm) because Mobile Bottom Nav and Shortcuts already feature AI prominently */}
             <button
               onClick={openAiCopilot}
-              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-full text-xs font-bold transition shadow-xs border bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-orange-500/15 hover:from-orange-500/20 hover:to-orange-500/25 text-[#FF6A00] border-[#FF6A00]/30 cursor-pointer active:scale-98 whitespace-nowrap"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition shadow-xs border bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-orange-500/15 hover:from-orange-500/20 hover:to-orange-500/25 text-[#FF6A00] border-[#FF6A00]/30 cursor-pointer active:scale-98 whitespace-nowrap"
               title="Mở Trợ lý AI Khám phá (Nexa Copilot)"
               aria-label="Mở Trợ lý AI Copilot"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#FF6A00] animate-pulse shrink-0" />
-              <span className="hidden sm:inline">{t('copilot')}</span>
+              <span>{t('copilot')}</span>
             </button>
 
             {/* Shopping Cart Button (sm+ in header; also in Mobile Sidebar) */}
@@ -549,7 +549,7 @@ export default function Layout() {
 
             {/* User Avatar Dropdown Menu */}
             {isAuthenticated ? (
-              <div className="flex items-center pl-1 sm:pl-2 sm:border-l border-slate-200 dark:border-slate-800 shrink-0">
+              <div className="flex items-center pl-0.5 sm:pl-2 sm:border-l border-slate-200 dark:border-slate-800 shrink-0">
                 <UserMenuDropdown />
               </div>
             ) : (

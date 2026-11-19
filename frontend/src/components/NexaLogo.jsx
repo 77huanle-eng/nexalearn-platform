@@ -24,7 +24,7 @@ export default function NexaLogo({
   const symbolSizes = {
     xs: 'w-6 h-6',
     sm: 'w-8 h-8',
-    md: 'w-8 h-8 sm:w-10 sm:h-10',
+    md: 'w-7 h-7 sm:w-10 sm:h-10',
     lg: 'w-12 h-12',
     xl: 'w-16 h-16',
   };
@@ -32,7 +32,7 @@ export default function NexaLogo({
   const textSizes = {
     xs: 'text-base',
     sm: 'text-lg',
-    md: 'text-lg sm:text-2xl',
+    md: 'text-base sm:text-2xl',
     lg: 'text-3xl',
     xl: 'text-4xl',
   };
@@ -88,7 +88,7 @@ export default function NexaLogo({
 
   // 3. Compact / Horizontal Variant (Default for Header & Navbars)
   const logoContent = (
-    <div className={`flex items-center gap-2 sm:gap-2.5 select-none shrink-0 whitespace-nowrap ${className}`}>
+    <div className={`flex items-center gap-1.5 sm:gap-2.5 select-none shrink-0 whitespace-nowrap ${className}`}>
       {/* Official Nexa Symbol Image */}
       <div className="relative shrink-0 flex items-center justify-center">
         <img

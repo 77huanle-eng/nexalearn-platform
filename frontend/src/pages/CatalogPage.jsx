@@ -535,18 +535,18 @@ export default function CatalogPage() {
                   type="button"
                   onClick={() => handleStartSynthesis(agentInput)}
                   disabled={isSynthesizing || !agentInput.trim()}
-                  className="px-3 sm:px-6 py-2 sm:py-3 rounded-lg sm:rounded-xl bg-gradient-to-r from-[#FF6A00] to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-orange-500/30 transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
+                  className="px-2.5 sm:px-6 py-2 sm:py-3 rounded-lg sm:rounded-xl bg-gradient-to-r from-[#FF6A00] to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white font-extrabold text-[11px] sm:text-sm shadow-xl shadow-orange-500/30 transition-all flex items-center justify-center gap-1 sm:gap-2 cursor-pointer disabled:opacity-50 active:scale-98 whitespace-nowrap"
                   title="Hệ thống sẽ tự động tổng hợp và biên soạn ngay khóa học riêng cho bạn!"
                 >
                   {isSynthesizing ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin shrink-0" />
                       <span>Đang Soạn...</span>
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      <span>⚡ Yêu Cầu Soạn</span>
+                      <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                      <span>Soạn Khóa AI</span>
                     </>
                   )}
                 </button>
