@@ -320,8 +320,13 @@ export default function StudentProfilePage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
   const [avatarTab, setAvatarTab] = useState('preset'); // 'preset' | 'upload' | 'url'
+  const [avatarImgError, setAvatarImgError] = useState(false);
   const fileInputRef = useRef(null);
   const backgroundVerifyTimerRef = useRef(null);
+
+  useEffect(() => {
+    setAvatarImgError(false);
+  }, [profileData?.avatar_url, user?.avatar_url]);
 
   useEffect(() => {
     return () => {
@@ -857,11 +862,6 @@ export default function StudentProfilePage() {
       realCourses.reduce((sum, c) => sum + Number(c.hours_learned || 0), 0)
     ) || 0;
   const realTotalHours = realHoursLearned;
-
-  const [avatarImgError, setAvatarImgError] = useState(false);
-  useEffect(() => {
-    setAvatarImgError(false);
-  }, [p.avatar_url]);
 
   const initialLetter = (
     (p.full_name || p.username || user?.full_name || user?.email || 'U').trim().charAt(0) || 'U'
