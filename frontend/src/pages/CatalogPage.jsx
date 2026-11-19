@@ -25,6 +25,8 @@ import {
   ShoppingCart,
   Check,
   Loader2,
+  LayoutGrid,
+  MoveHorizontal,
 } from 'lucide-react';
 
 const DEFAULT_CATEGORY_LABEL = 'Tất Cả';
@@ -91,6 +93,7 @@ export default function CatalogPage() {
   const [completedCourse, setCompletedCourse] = useState(null);
   const [isProgressModalOpen, setIsProgressModalOpen] = useState(false);
   const [isModalMinimized, setIsModalMinimized] = useState(false);
+  const [mobileViewMode, setMobileViewMode] = useState('horizontal'); // 'horizontal' | 'grid'
 
   // Danh sách ngành/danh mục động hoàn toàn từ MySQL (có ngành mới tự động thêm vào)
   const [catalogCategories, setCatalogCategories] = useState([DEFAULT_CATEGORY_LABEL]);
@@ -562,17 +565,17 @@ export default function CatalogPage() {
             )}
           </form>
 
-          {/* Quick Search Suggestions */}
-          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Gợi ý tìm kiếm nhanh:
+          {/* Quick Search Suggestions: Horizontal Swipe Row on Mobile */}
+          <div className="flex items-center gap-2 pt-1 text-xs overflow-x-auto no-scrollbar py-1">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 whitespace-nowrap">
+              Gợi ý:
             </span>
             {QUICK_PROMPT_SUGGESTIONS.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
                 onClick={() => handleSuggestionClick(suggestion)}
-                className="px-3 py-1 rounded-full bg-[#1E293B] hover:bg-[#334155] text-slate-300 hover:text-white border border-slate-700/60 text-[11px] font-semibold transition cursor-pointer"
+                className="px-3 py-1 rounded-full bg-[#1E293B] hover:bg-[#334155] text-slate-300 hover:text-white border border-slate-700/60 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0 active:scale-95"
               >
                 + {suggestion}
               </button>
@@ -600,9 +603,40 @@ export default function CatalogPage() {
             ))}
           </div>
 
-          {/* Sort Dropdown */}
-          <div className="flex items-center gap-2 w-full sm:w-auto sm:self-end lg:self-auto">
-            <div className="flex items-center justify-between sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs w-full sm:w-auto">
+          {/* Controls: Sort Dropdown & Mobile View Toggle (Swipe Horizontal vs Grid) */}
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto sm:self-end lg:self-auto">
+            {/* Mobile View Mode Switcher */}
+            <div className="flex sm:hidden items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMobileViewMode('horizontal')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  mobileViewMode === 'horizontal'
+                    ? 'bg-white dark:bg-slate-900 text-[#FF6A00] shadow-xs'
+                    : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                }`}
+                title="Chế độ lướt ngang (tiết kiệm không gian)"
+              >
+                <MoveHorizontal className="w-3.5 h-3.5" />
+                <span className="text-[11px]">Lướt ngang</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileViewMode('grid')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                  mobileViewMode === 'grid'
+                    ? 'bg-white dark:bg-slate-900 text-[#FF6A00] shadow-xs'
+                    : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                }`}
+                title="Chế độ danh sách lưới"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span className="text-[11px]">Lưới</span>
+              </button>
+            </div>
+
+            {/* Sort Dropdown */}
+            <div className="flex items-center justify-between sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex-1 sm:flex-initial">
               <div className="flex items-center gap-1.5 shrink-0">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
                 <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -710,7 +744,13 @@ export default function CatalogPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div
+          className={
+            mobileViewMode === 'horizontal'
+              ? 'flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3.5 sm:gap-6 no-scrollbar pb-3 sm:pb-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+              : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6'
+          }
+        >
           {displayedCourses.map((course) => {
             const isEnrolled =
               course.is_enrolled ||
@@ -736,10 +776,15 @@ export default function CatalogPage() {
               <div
                 key={course.id}
                 onClick={() => navigate(`/courses/${course.id}`)}
-                className={`group flex flex-col justify-between rounded-2xl border bg-white dark:bg-slate-900 overflow-hidden shadow-xs hover:shadow-2xl transition-all duration-300 hover:-translate-y-1.5 cursor-pointer relative ${isAiDiscovered
+                className={`${
+                  mobileViewMode === 'horizontal'
+                    ? 'w-[260px] shrink-0 snap-start sm:w-auto sm:shrink'
+                    : 'w-full'
+                } group flex flex-col justify-between rounded-2xl border bg-white dark:bg-slate-900 overflow-hidden shadow-xs hover:shadow-2xl transition-all duration-300 hover:-translate-y-1.5 cursor-pointer relative ${
+                  isAiDiscovered
                     ? 'border-orange-500/60 dark:border-orange-500/50 shadow-orange-500/10 hover:border-[#FF6A00]'
                     : 'border-slate-200 dark:border-slate-800 hover:border-blue-500/30'
-                  }`}
+                }`}
               >
                 <div>
                   {/* Thumbnail */}

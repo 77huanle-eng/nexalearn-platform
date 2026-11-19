@@ -387,6 +387,11 @@ export default function AccountSettingsPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState('');
   const [avatarPreview, setAvatarPreview] = useState(user?.avatar_url || '');
+  const [avatarImgError, setAvatarImgError] = useState(false);
+
+  useEffect(() => {
+    setAvatarImgError(false);
+  }, [avatarPreview]);
 
   // Handle Photo Upload (POST /api/v1/auth/avatar)
   const handlePhotoUpload = async (e) => {
@@ -810,19 +815,17 @@ export default function AccountSettingsPage() {
           {/* Khối Ảnh Hồ Sơ (Max 1MB, JPG/PNG) */}
           <div className="flex flex-col sm:flex-row items-center gap-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80">
             <div className="relative group">
-              {avatarPreview ? (
+              {avatarPreview && !avatarImgError ? (
                 <img
                   src={avatarPreview}
                   alt={fullName}
                   referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                  className="w-20 h-20 rounded-full object-cover ring-4 ring-blue-500/20"
+                  onError={() => setAvatarImgError(true)}
+                  className="w-20 h-20 rounded-full object-cover ring-4 ring-[#FF6A00]/20"
                 />
               ) : (
-                <div className="w-20 h-20 rounded-full bg-[#FF6A00] text-white font-black text-2xl flex items-center justify-center shadow-md">
-                  {fullName.charAt(0).toUpperCase()}
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FF6A00] to-orange-600 text-white font-black text-2xl flex items-center justify-center shadow-md select-none">
+                  {(fullName?.trim()?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
                 </div>
               )}
               <label

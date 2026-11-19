@@ -858,6 +858,15 @@ export default function StudentProfilePage() {
     ) || 0;
   const realTotalHours = realHoursLearned;
 
+  const [avatarImgError, setAvatarImgError] = useState(false);
+  useEffect(() => {
+    setAvatarImgError(false);
+  }, [p.avatar_url]);
+
+  const initialLetter = (
+    (p.full_name || p.username || user?.full_name || user?.email || 'U').trim().charAt(0) || 'U'
+  ).toUpperCase();
+
   return (
     <div className="space-y-6 pb-16">
       {/* ========================================================================= */}
@@ -879,20 +888,19 @@ export default function StudentProfilePage() {
               onClick={() => setAvatarModalOpen(true)}
               title="Nhấn để thay đổi ảnh đại diện cá nhân"
             >
-              <img
-                src={
-                  p.avatar_url ||
-                  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300&auto=format&fit=crop&q=80'
-                }
-                alt={p.full_name || 'Học viên'}
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src =
-                    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300&auto=format&fit=crop&q=80';
-                }}
-                className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover ring-4 ring-blue-500/40 shadow-2xl transition-all group-hover:brightness-75"
-              />
+              {p.avatar_url && !avatarImgError ? (
+                <img
+                  src={p.avatar_url}
+                  alt={p.full_name || 'Học viên'}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarImgError(true)}
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover ring-4 ring-blue-500/40 shadow-2xl transition-all group-hover:brightness-75"
+                />
+              ) : (
+                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-[#FF6A00] to-orange-600 text-white font-black text-3xl sm:text-4xl flex items-center justify-center ring-4 ring-blue-500/40 shadow-2xl group-hover:brightness-95 transition-all select-none">
+                  {initialLetter}
+                </div>
+              )}
               <div className="absolute inset-0 rounded-2xl bg-black/50 opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-opacity duration-200 text-white">
                 <Camera className="w-6 h-6 text-white mb-1 drop-shadow" />
                 <span className="text-[11px] font-bold drop-shadow">Đổi Avatar</span>
@@ -1020,9 +1028,9 @@ export default function StudentProfilePage() {
       {/* ========================================================================= */}
       {/* 2. 4 THẺ THỐNG KÊ KPI NĂNG LỰC HỌC VIÊN (NEXALEARN EDTECH STANDARD)          */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3 sm:gap-4 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
         {/* Card 1: Khóa Học Đang Học */}
-        <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
+        <div className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Khóa Học Đang Học
@@ -1041,7 +1049,7 @@ export default function StudentProfilePage() {
         </div>
 
         {/* Card 2: Chứng Chỉ PQC Đạt Được */}
-        <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
+        <div className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Chứng Chỉ PQC Đạt Được
@@ -1060,7 +1068,7 @@ export default function StudentProfilePage() {
         </div>
 
         {/* Card 3: Điểm Năng Lực (Skill Score) */}
-        <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
+        <div className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Điểm Năng Lực (Skill Score)
@@ -1079,7 +1087,7 @@ export default function StudentProfilePage() {
         </div>
 
         {/* Card 4: Chuỗi Ngày Học Liên Tiếp (Learning Streak) */}
-        <div className="bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
+        <div className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Chuỗi Học Liên Tiếp (Streak)
@@ -2128,20 +2136,19 @@ export default function StudentProfilePage() {
                   onClick={() => setAvatarModalOpen(true)}
                   title="Nhấn để đổi ảnh đại diện cá nhân"
                 >
-                  <img
-                    src={
-                      p.avatar_url ||
-                      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80'
-                    }
-                    alt="Current Avatar"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src =
-                        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80';
-                    }}
-                    className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl object-cover ring-4 ring-[#FF6A00]/20 shadow-md group-hover:brightness-75 transition-all"
-                  />
+                  {p.avatar_url && !avatarImgError ? (
+                    <img
+                      src={p.avatar_url}
+                      alt="Current Avatar"
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarImgError(true)}
+                      className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl object-cover ring-4 ring-[#FF6A00]/20 shadow-md group-hover:brightness-75 transition-all"
+                    />
+                  ) : (
+                    <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#FF6A00] to-orange-600 text-white font-black text-2xl flex items-center justify-center ring-4 ring-[#FF6A00]/20 shadow-md select-none">
+                      {initialLetter}
+                    </div>
+                  )}
                   <div className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
                     <Camera className="w-5 h-5 drop-shadow" />
                   </div>

@@ -23,6 +23,11 @@ export default function MobileBottomNav() {
   const navigate = useNavigate();
   const { isAuthenticated, user, openAuthModal, openAiCopilot } = useAppStore();
   const [hubOpen, setHubOpen] = useState(false);
+  const [avatarImgError, setAvatarImgError] = useState(false);
+
+  useEffect(() => {
+    setAvatarImgError(false);
+  }, [user?.avatar_url]);
 
   // Tự động đóng bảng công cụ khi đổi trang
   useEffect(() => {
@@ -294,16 +299,17 @@ export default function MobileBottomNav() {
               }`}
           >
             {isAuthenticated ? (
-              user?.avatar_url ? (
+              user?.avatar_url && !avatarImgError ? (
                 <img
                   src={user.avatar_url}
                   alt={user?.full_name || 'User'}
                   referrerPolicy="no-referrer"
+                  onError={() => setAvatarImgError(true)}
                   className={`w-5 h-5 rounded-full object-cover ${isProfile && !hubOpen ? 'ring-2 ring-[#FF6A00]' : ''}`}
                 />
               ) : (
                 <span
-                  className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center ${isProfile && !hubOpen
+                  className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center select-none ${isProfile && !hubOpen
                       ? 'bg-[#FF6A00] text-white'
                       : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
                     }`}
