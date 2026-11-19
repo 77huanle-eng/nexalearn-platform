@@ -1,7 +1,7 @@
 from datetime import datetime, date
 import enum
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, Date, Enum, ForeignKey, Numeric, JSON, Text
-from sqlalchemy.dialects.mysql import BIGINT
+from sqlalchemy.dialects.mysql import BIGINT, MEDIUMTEXT
 from sqlalchemy.orm import relationship
 from app.db.base import Base
 
@@ -65,7 +65,7 @@ class StudentProfile(Base):
         unique=True,
         nullable=False,
     )
-    avatar_url = Column(Text, nullable=True)
+    avatar_url = Column(Text().with_variant(MEDIUMTEXT, "mysql"), nullable=True)
     learner_id = Column(String(50), default="", nullable=False)
     headline = Column(String(150), default="", nullable=False)
     learning_track = Column(String(150), default="", nullable=False)

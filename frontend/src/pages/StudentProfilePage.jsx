@@ -797,7 +797,11 @@ export default function StudentProfilePage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const updated = await authApi.updateProfile(formData);
+      const payload = {
+        ...formData,
+        avatar_url: profileData?.avatar_url || user?.avatar_url || undefined,
+      };
+      const updated = await authApi.updateProfile(payload);
       if (updated) {
         setProfileData(updated);
         updateUser(updated);

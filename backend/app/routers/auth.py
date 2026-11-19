@@ -7,6 +7,7 @@ import base64
 import hashlib
 import hmac
 import httpx
+import io
 import json
 import logging
 import os
@@ -19,6 +20,7 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import RedirectResponse
+from PIL import Image, ImageOps
 from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError
 import pyotp
 from sqlalchemy import desc, func, text
@@ -71,6 +73,44 @@ def _detect_image_extension(data: bytes) -> Optional[str]:
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return ".webp"
     return None
+
+
+def _process_avatar_image(contents: bytes) -> str:
+    """
+    Tối ưu hóa và chuyển đổi ảnh đại diện thành chuỗi Data URL WebP nhỏ gọn (~10-25KB)
+    lưu trực tiếp trong MySQL để đảm bảo không bao giờ bị mất khi container khởi động lại.
+    """
+    try:
+        img = Image.open(io.BytesIO(contents))
+        img = ImageOps.exif_transpose(img)
+        if getattr(img, "is_animated", False):
+            img.seek(0)
+        if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+            img = img.convert("RGBA")
+            target_format = "WEBP"
+            mime_type = "image/webp"
+        else:
+            img = img.convert("RGB")
+            target_format = "WEBP"
+            mime_type = "image/webp"
+
+        width, height = img.size
+        min_dim = min(width, height)
+        left = (width - min_dim) // 2
+        top = (height - min_dim) // 2
+        img = img.crop((left, top, left + min_dim, top + min_dim))
+        img = img.resize((256, 256), Image.Resampling.LANCZOS)
+
+        buf = io.BytesIO()
+        img.save(buf, format=target_format, quality=85, method=4)
+        encoded = base64.b64encode(buf.getvalue()).decode("utf-8")
+        return f"data:{mime_type};base64,{encoded}"
+    except Exception as exc:
+        logger.warning(f"[Avatar Optimizer] Lỗi khi nén ảnh đại diện: {exc}")
+        detected_ext = _detect_image_extension(contents) or ".jpg"
+        mime = "image/png" if detected_ext == ".png" else "image/jpeg"
+        encoded = base64.b64encode(contents).decode("utf-8")
+        return f"data:{mime};base64,{encoded}"
 
 
 class RegisterRequest(BaseModel):
@@ -510,6 +550,14 @@ def _build_full_profile(user: User, db: Session) -> dict:
         .all()
     )
 
+    resolved_avatar_url = profile.avatar_url or None
+    # Nếu là đường dẫn tĩnh cục bộ cũ (/static/avatars/...) nhưng file không còn trên ổ đĩa do container restart
+    if resolved_avatar_url and resolved_avatar_url.startswith("/static/avatars/"):
+        filename = resolved_avatar_url.split("/")[-1]
+        local_path = os.path.join(_AVATAR_DIR, filename)
+        if not os.path.isfile(local_path):
+            resolved_avatar_url = None
+
     return {
         "id": user.id,
         "email": user.email,
@@ -525,7 +573,7 @@ def _build_full_profile(user: User, db: Session) -> dict:
         "sound_enabled": sound_enabled,
         "linked_accounts_json": linked_accounts,
         "created_at": user.created_at.isoformat() if user.created_at else None,
-        "avatar_url": profile.avatar_url or None,
+        "avatar_url": resolved_avatar_url,
         "learner_id": learner_code,
         "headline": profile.headline or "",
         "learning_track": profile.learning_track or "",
@@ -537,7 +585,7 @@ def _build_full_profile(user: User, db: Session) -> dict:
         "bookmarks_json": bookmarks,
         "student_profile": {
             "learner_id": learner_code,
-            "avatar_url": profile.avatar_url or None,
+            "avatar_url": resolved_avatar_url,
             "headline": profile.headline or "",
             "learning_track": profile.learning_track or "",
             "organization": profile.organization or "",
@@ -613,41 +661,20 @@ def update_me(
 
     if req.avatar_url is not None:
         clean_avatar = req.avatar_url.strip()
-        if clean_avatar.startswith("data:image/"):
+        if not clean_avatar:
+            profile.avatar_url = None
+        elif clean_avatar.startswith("data:image/"):
             try:
-                # Tự động giải mã chuỗi Base64 và lưu file cục bộ bền vững
+                # Tự động tối ưu hóa chuỗi Base64 Data URL để lưu trực tiếp vào MySQL bền vững
                 header, base64_str = clean_avatar.split(",", 1)
                 img_data = base64.b64decode(base64_str)
-                ext = _detect_image_extension(img_data) or ".png"
-                os.makedirs(_AVATAR_DIR, exist_ok=True)
-                unique_filename = f"avatar_u{current_user.id}_{uuid.uuid4().hex[:8]}{ext}"
-                dest_path = os.path.join(_AVATAR_DIR, unique_filename)
-                with open(dest_path, "wb") as f:
-                    f.write(img_data)
-                profile.avatar_url = f"/static/avatars/{unique_filename}"
+                profile.avatar_url = _process_avatar_image(img_data)
             except Exception:
                 profile.avatar_url = clean_avatar
         elif clean_avatar.startswith(("http://", "https://")):
-            # Thử tải ảnh về lưu cục bộ để tránh lỗi CORS và Referer Blocking
-            cached_url = None
-            if not clean_avatar.startswith(("http://localhost:8000/static", "http://127.0.0.1:8000/static", "/static")):
-                try:
-                    with httpx.Client(timeout=4.0, follow_redirects=True) as client:
-                        resp = client.get(
-                            clean_avatar,
-                            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-                        )
-                        if resp.status_code == 200 and resp.content and len(resp.content) <= MAX_AVATAR_BYTES:
-                            ext = _detect_image_extension(resp.content) or ".jpg"
-                            os.makedirs(_AVATAR_DIR, exist_ok=True)
-                            unique_filename = f"avatar_u{current_user.id}_{uuid.uuid4().hex[:8]}{ext}"
-                            dest_path = os.path.join(_AVATAR_DIR, unique_filename)
-                            with open(dest_path, "wb") as f:
-                                f.write(resp.content)
-                            cached_url = f"/static/avatars/{unique_filename}"
-                except Exception:
-                    pass
-            profile.avatar_url = cached_url or clean_avatar
+            # Lưu trực tiếp URL ngoại vi (Unsplash, Google, GitHub, Facebook) vào DB
+            # Tuyệt đối không ép chuyển thành file tĩnh cục bộ vì container trên Cloud là stateless
+            profile.avatar_url = clean_avatar
         else:
             profile.avatar_url = clean_avatar
     if req.headline is not None:
@@ -740,17 +767,22 @@ async def upload_avatar(
             detail="Nội dung file không phải ảnh hợp lệ (chỉ hỗ trợ PNG, JPG, WEBP, GIF).",
         )
 
-    os.makedirs(_AVATAR_DIR, exist_ok=True)
-    unique_filename = f"avatar_u{current_user.id}_{uuid.uuid4().hex[:8]}{verified_ext}"
-    dest_path = os.path.join(_AVATAR_DIR, unique_filename)
+    # 1. Tối ưu hóa ảnh với Pillow thành WebP Base64 Data URL (~10-25KB) lưu thẳng vào MySQL bền vững
+    avatar_url = _process_avatar_image(contents)
 
-    def _write_file():
-        with open(dest_path, "wb") as buffer:
-            buffer.write(contents)
+    # 2. Ghi file cục bộ nếu có ổ đĩa để fallback cho cache tĩnh
+    try:
+        os.makedirs(_AVATAR_DIR, exist_ok=True)
+        unique_filename = f"avatar_u{current_user.id}_{uuid.uuid4().hex[:8]}{verified_ext}"
+        dest_path = os.path.join(_AVATAR_DIR, unique_filename)
 
-    await anyio.to_thread.run_sync(_write_file)
+        def _write_file():
+            with open(dest_path, "wb") as buffer:
+                buffer.write(contents)
 
-    avatar_url = f"/static/avatars/{unique_filename}"
+        await anyio.to_thread.run_sync(_write_file)
+    except Exception as io_err:
+        logger.debug(f"[Avatar Upload] Ghi cache đĩa cục bộ thất bại (không ảnh hưởng): {io_err}")
 
     try:
         profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()

@@ -442,6 +442,7 @@ export default function AccountSettingsPage() {
         authApi.updateProfile({
           full_name: fullName.trim(),
           email: email.trim(),
+          avatar_url: avatarPreview || user?.avatar_url || undefined,
         }),
         updatePreferences({ timezone }),
       ]);
