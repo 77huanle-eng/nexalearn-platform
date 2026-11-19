@@ -1951,25 +1951,25 @@ export default function MockInterviewPage() {
       {/* =========================================================================
           2. ENTERPRISE INTERVIEW 4-STAGE PIPELINE NAVIGATOR (45 - 60 PHÚT)
           ========================================================================= */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+      <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5 sm:space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5 sm:gap-2">
               <Flame className="w-4 h-4 text-[#FF6A00] shrink-0" />
               <span>Tiến Trình 4 Giai Đoạn Phỏng Vấn Doanh Nghiệp</span>
             </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-[#0056D2] dark:text-blue-400 text-[10px] font-extrabold whitespace-nowrap shrink-0">
+            <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-[#0056D2] dark:text-blue-400 text-[10px] font-extrabold whitespace-nowrap shrink-0">
               Giai đoạn {activeStage}/4
             </span>
           </div>
 
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium hidden sm:block">
             Chuẩn tiến trình: <strong className="text-slate-800 dark:text-slate-200">45 - 60 phút</strong> tiêu chuẩn
           </div>
         </div>
 
         {/* 4-Stage Stepper Buttons (Khóa tuần tự: xong bước này mới mở bước kế tiếp) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           {INTERVIEW_STAGES.map((stg) => {
             const isActive = activeStage === stg.id;
             const isCompleted = completedStages.includes(stg.id);
@@ -1993,7 +1993,7 @@ export default function MockInterviewPage() {
                 type="button"
                 onClick={() => handleSelectStage(stg.id)}
                 title={isLocked ? `Hoàn thành Giai đoạn ${stg.id - 1} để mở khóa` : dynamicTitle}
-                className={`p-3.5 rounded-2xl border text-left transition-all relative flex flex-col justify-between ${isLocked
+                className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border text-left transition-all relative flex flex-col justify-between ${isLocked
                     ? 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800/70 opacity-60 cursor-not-allowed'
                     : isActive
                       ? 'bg-blue-50/90 dark:bg-blue-950/50 border-[#0056D2] shadow-sm ring-2 ring-blue-500/20 cursor-pointer'
@@ -2003,10 +2003,10 @@ export default function MockInterviewPage() {
                   }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-base">{stg.icon}</span>
+                  <div className="flex items-center justify-between gap-1.5 sm:gap-2 mb-1 sm:mb-1.5">
+                    <span className="text-sm sm:text-base">{stg.icon}</span>
                     <span
-                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${isLocked
+                      className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.5 sm:px-2 rounded-full inline-flex items-center gap-1 ${isLocked
                           ? 'bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                           : isActive
                             ? 'bg-[#0056D2] text-white'
@@ -2018,14 +2018,14 @@ export default function MockInterviewPage() {
                       {isLocked ? (
                         <>
                           <Lock className="w-2.5 h-2.5" />
-                          <span>Đã Khóa</span>
+                          <span>Khóa</span>
                         </>
                       ) : isActive ? (
                         'Đang Diễn Ra'
                       ) : isCompleted ? (
-                        '✓ Hoàn Thành'
+                        '✓ Xong'
                       ) : (
-                        `Đã Mở • Bước ${stg.id}`
+                        `Bước ${stg.id}`
                       )}
                     </span>
                   </div>
@@ -2033,13 +2033,13 @@ export default function MockInterviewPage() {
                   <div className="text-xs font-bold text-slate-900 dark:text-white line-clamp-1">
                     {dynamicTitle}
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                  <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                     {dynamicSubtitle}
                   </div>
                 </div>
 
-                <div className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-2 line-clamp-1">
-                  {isLocked ? `Hoàn thành Bước ${stg.id - 1} để mở khóa` : stg.desc}
+                <div className="text-[9px] sm:text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-1.5 sm:mt-2 line-clamp-1">
+                  {isLocked ? `Mở sau Bước ${stg.id - 1}` : stg.desc}
                 </div>
               </button>
             );
@@ -2050,27 +2050,27 @@ export default function MockInterviewPage() {
       {/* =========================================================================
           2B. KHUNG AI TẠO BỘ PHỎNG VẤN ĐA NGÀNH NGHỀ THEO YÊU CẦU
           ========================================================================= */}
-      <div className="p-5 rounded-3xl border border-orange-200/80 dark:border-orange-900/50 bg-gradient-to-r from-orange-50/90 via-amber-50/50 to-white dark:from-slate-900 dark:via-orange-950/20 dark:to-slate-900 shadow-sm space-y-3.5">
+      <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-orange-200/80 dark:border-orange-900/50 bg-gradient-to-r from-orange-50/90 via-amber-50/50 to-white dark:from-slate-900 dark:via-orange-950/20 dark:to-slate-900 shadow-sm space-y-2.5 sm:space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center shadow-sm shadow-orange-500/30">
-              <Wand2 className="w-4 h-4" />
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center shadow-sm shadow-orange-500/30">
+              <Wand2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
             <div>
               <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
                 Khung AI Tạo Bộ Phỏng Vấn Theo Bất Kỳ Ngành Nghề Nào
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Nhập vị trí ứng tuyển hoặc dán JD — AI tự động thiết kế trọn bộ 4 giai đoạn phỏng vấn chuẩn doanh nghiệp đúng chuyên ngành.
+              <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 sm:line-clamp-none">
+                Nhập vị trí ứng tuyển hoặc dán JD — AI tự động thiết kế trọn bộ 4 giai đoạn chuẩn chuyên ngành.
               </p>
             </div>
           </div>
-          <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-[#FF6A00]/15 text-[#FF6A00]">
-            Đa Ngành Nghề • AI Generator
+          <span className="text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#FF6A00]/15 text-[#FF6A00]">
+            Đa Ngành • AI Generator
           </span>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-2.5">
           <input
             type="text"
             value={aiRolePrompt}
@@ -2081,14 +2081,14 @@ export default function MockInterviewPage() {
                 handleGenerateRolePack();
               }
             }}
-            placeholder="Nhập bất kỳ ngành nghề/vị trí nào (VD: Chuyên viên Xuất nhập khẩu, Bác sĩ Nha khoa, Luật sư Doanh nghiệp, Kế toán trưởng...)"
-            className="flex-1 px-4 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
+            placeholder="Nhập bất kỳ ngành nghề nào (VD: Chuyên viên Xuất nhập khẩu, Bác sĩ Nha khoa, Luật sư, Kế toán...)"
+            className="flex-1 px-3 sm:px-4 py-2 sm:py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
           />
           <button
             type="button"
             onClick={() => handleGenerateRolePack()}
             disabled={isGeneratingRolePack || !aiRolePrompt.trim()}
-            className="px-5 py-2.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] disabled:opacity-50 text-white text-xs font-extrabold shadow-md shadow-orange-500/25 flex items-center justify-center gap-2 shrink-0 cursor-pointer transition"
+            className="px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] disabled:opacity-50 text-white text-xs font-extrabold shadow-md shadow-orange-500/25 flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer transition"
           >
             {isGeneratingRolePack ? (
               <>
@@ -2104,8 +2104,8 @@ export default function MockInterviewPage() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-slate-500 dark:text-slate-400 font-semibold mr-1">Gợi ý nhanh:</span>
+        <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] overflow-x-auto no-scrollbar pb-0.5">
+          <span className="text-slate-500 dark:text-slate-400 font-semibold mr-1 shrink-0">Gợi ý nhanh:</span>
           {AI_ROLE_SUGGESTIONS.map((s) => (
             <button
               key={s}
@@ -2115,7 +2115,7 @@ export default function MockInterviewPage() {
                 setAiRolePrompt(s);
                 handleGenerateRolePack(s);
               }}
-              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#FF6A00] hover:text-[#FF6A00] transition cursor-pointer disabled:opacity-50"
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#FF6A00] hover:text-[#FF6A00] transition cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
             >
               + {s}
             </button>
@@ -2126,21 +2126,21 @@ export default function MockInterviewPage() {
       {/* =========================================================================
           3. ROLE & TRACK SELECTION + REAL-TIME LEVEL SWITCHER (ĐA NGÀNH NGHỀ)
           ========================================================================= */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+      <div className="space-y-2.5 sm:space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 sm:gap-2">
             <Briefcase className="w-4 h-4 text-[#0056D2]" />
             <span>Chọn Vị Trí Ứng Tuyển Đa Ngành &amp; Cấp Độ Năng Lực</span>
           </h3>
 
           {/* REAL-TIME DIFFICULTY SWITCHER */}
-          <div className="flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-800/70 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
-            <span className="text-slate-500 dark:text-slate-400 font-bold px-2">Cấp độ:</span>
+          <div className="flex items-center gap-1 text-xs bg-slate-100 dark:bg-slate-800/70 p-0.5 sm:p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            <span className="text-slate-500 dark:text-slate-400 font-bold px-1.5 sm:px-2 text-[11px] sm:text-xs">Cấp độ:</span>
             {['Junior', 'Mid', 'Senior'].map((lvl) => (
               <button
                 key={lvl}
                 onClick={() => handleSelectDifficulty(lvl)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${difficulty === lvl
+                className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 sm:gap-1.5 ${difficulty === lvl
                     ? 'bg-[#0056D2] text-white shadow-md ring-2 ring-blue-400/40'
                     : 'bg-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
@@ -2153,7 +2153,7 @@ export default function MockInterviewPage() {
         </div>
 
         {/* Bộ lọc nhóm ngành nghề */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {Array.from(
             new Set([
               ...INDUSTRY_GROUPS,
@@ -2174,23 +2174,23 @@ export default function MockInterviewPage() {
           ))}
         </div>
 
-        {/* Multi-Industry Tracks Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+        {/* Multi-Industry Tracks: Horizontal Swipe Ribbon on Mobile (< sm), Grid on Desktop (>= sm) */}
+        <div className="flex sm:grid overflow-x-auto sm:overflow-visible gap-2.5 sm:gap-3 no-scrollbar pb-1 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
           {tracksList
             .filter((t) => selectedIndustry === 'Tất cả' || t.industry === selectedIndustry)
             .map((t) => (
               <button
                 key={t.id}
                 onClick={() => handleSelectTrack(t)}
-                className={`p-2.5 sm:p-3.5 rounded-2xl border text-left transition-all relative cursor-pointer ${selectedTrack.id === t.id
+                className={`w-[200px] shrink-0 sm:w-auto p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border text-left transition-all relative cursor-pointer ${selectedTrack.id === t.id
                     ? 'bg-blue-50/80 dark:bg-blue-950/40 border-[#0056D2] shadow-sm ring-2 ring-blue-500/20'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
               >
-                <div className="flex items-start justify-between gap-2 mb-1.5">
-                  <span className="text-xl">{t.icon}</span>
+                <div className="flex items-start justify-between gap-2 mb-1 sm:mb-1.5">
+                  <span className="text-lg sm:text-xl">{t.icon}</span>
                   <span
-                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${t.badge === 'AI Tạo'
+                    className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.5 sm:px-2 rounded-full ${t.badge === 'AI Tạo'
                         ? 'bg-orange-100 dark:bg-orange-950 text-[#FF6A00]'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                       }`}
@@ -2201,10 +2201,10 @@ export default function MockInterviewPage() {
                 <div className="text-xs font-bold text-slate-900 dark:text-white line-clamp-1">
                   {t.role}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                   {t.topic}
                 </div>
-                <div className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-1.5">
+                <div className="text-[9px] sm:text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-1 sm:mt-1.5">
                   {t.industry} • {t.isCoding ? 'Có Live Coding' : 'Case Study thực tế'}
                 </div>
               </button>

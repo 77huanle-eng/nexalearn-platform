@@ -62,7 +62,7 @@ export default function MobileQuickShortcuts() {
 
   return (
     <div className="md:hidden -mx-1 px-1">
-      <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-1">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
         {shortcuts.map((item) => {
           const Icon = item.icon;
           return (
@@ -70,12 +70,12 @@ export default function MobileQuickShortcuts() {
               key={item.label}
               type="button"
               onClick={item.onClick}
-              className="flex flex-col items-center gap-1.5 shrink-0 w-[62px] active:scale-95 transition cursor-pointer"
+              className="flex flex-col items-center gap-1 shrink-0 w-[54px] active:scale-95 transition cursor-pointer"
             >
-              <span className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-xs border border-slate-200/70 dark:border-slate-800 ${item.bg}`}>
-                <Icon className="w-5 h-5" />
+              <span className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-xs border border-slate-200/70 dark:border-slate-800 ${item.bg}`}>
+                <Icon className="w-4 h-4" />
               </span>
-              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 leading-tight text-center truncate w-full">
+              <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-300 leading-tight text-center truncate w-full">
                 {item.label}
               </span>
             </button>

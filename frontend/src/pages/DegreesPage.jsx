@@ -547,45 +547,45 @@ export default function DegreesPage() {
       {/* ========================================================================= */}
       {/* 1. HERO SECTION (NEXALEARN SIGNATURE DARK UI #10182B)                   */}
       {/* ========================================================================= */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#10182B] text-white p-6 sm:p-12 lg:p-16 shadow-2xl border border-[#27334B]">
+      <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#10182B] text-white p-4 sm:p-10 lg:p-16 shadow-2xl border border-[#27334B]">
         {/* Ambient background spheres */}
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 max-w-4xl space-y-6">
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-blue-300">
-            <GraduationCap className="w-4 h-4 text-amber-400" />
-            <span>NexaLearn Online Degrees & Tech Programs • Bằng Đại Học & Sau Đại Học Được Công Nhận</span>
+        <div className="relative z-10 max-w-4xl space-y-4 sm:space-y-6">
+          <div className="flex items-center gap-2 text-[10px] sm:text-xs font-black uppercase tracking-wider text-blue-300">
+            <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
+            <span>NexaLearn Online Degrees &bull; Văn Bằng Quốc Tế</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
             Online degrees from accredited universities
           </h1>
 
-          <p className="text-sm sm:text-base lg:text-lg text-slate-200 leading-relaxed font-normal max-w-2xl">
+          <p className="text-xs sm:text-base text-slate-200 leading-relaxed font-normal max-w-2xl line-clamp-3 sm:line-clamp-none">
             Explore online degree programs from top universities. Compare bachelor's and master's degrees,
             learn how transfer credits and admissions work, and start with online degree courses you can
             take from anywhere.
           </p>
 
-          <div className="flex flex-wrap items-center gap-4 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 pt-1 sm:pt-2">
             <button
               type="button"
               onClick={() => setInfoModalOpen(true)}
-              className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-100 text-[#00254D] text-xs sm:text-sm font-bold transition shadow-xl hover:shadow-2xl flex items-center gap-2 cursor-pointer"
+              className="px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-xl bg-white hover:bg-slate-100 text-[#00254D] text-xs sm:text-sm font-bold transition shadow-xl hover:shadow-2xl flex items-center gap-2 cursor-pointer"
             >
-              <Mail className="w-4 h-4 text-[#FF6A00]" />
+              <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF6A00]" />
               <span>Gửi thông tin cho tôi qua email</span>
             </button>
 
             <button
               type="button"
               onClick={() => navigate('/partners')}
-              className="px-6 py-3.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white text-xs sm:text-sm font-bold shadow-xl shadow-orange-500/25 transition cursor-pointer flex items-center gap-2"
+              className="px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white text-xs sm:text-sm font-bold shadow-xl shadow-orange-500/25 transition cursor-pointer flex items-center gap-2"
             >
-              <Building2 className="w-4 h-4" />
-              <span>Dành cho Trường học: Đăng ký Khóa học Liên kết DN</span>
-              <ArrowRight className="w-4 h-4" />
+              <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <span>Dành cho Trường học &amp; Doanh nghiệp</span>
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
             <button
@@ -594,18 +594,18 @@ export default function DegreesPage() {
                 const el = document.getElementById('degrees-catalog-grid');
                 if (el) el.scrollIntoView({ behavior: 'smooth' });
               }}
-              className="px-6 py-3.5 rounded-xl bg-blue-700/60 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold border border-blue-400/40 transition cursor-pointer flex items-center gap-2"
+              className="px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-xl bg-blue-700/60 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold border border-blue-400/40 transition cursor-pointer flex items-center gap-2"
             >
               <span>Xem tất cả chương trình</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
           {/* Quick Stats Highlights */}
-          <div className="pt-8 mt-6 border-t border-blue-800/60 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center sm:text-left">
+          <div className="pt-4 sm:pt-8 mt-4 sm:mt-6 border-t border-blue-800/60 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 text-center sm:text-left">
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-white">40+</div>
-              <div className="text-xs text-blue-200 mt-0.5">Bằng Cử nhân & Thạc sĩ</div>
+              <div className="text-xl sm:text-3xl font-extrabold text-white">40+</div>
+              <div className="text-[11px] sm:text-xs text-blue-200 mt-0.5">Bằng Cử nhân &amp; Thạc sĩ</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-extrabold text-amber-300">Top 1%</div>

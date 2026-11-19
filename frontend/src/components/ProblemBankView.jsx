@@ -280,54 +280,54 @@ export default function ProblemBankView({
         </div>
 
         {/* Bottom Banner Stats Cards Grid */}
-        <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mt-6 pt-6 border-t border-white/10">
+        <div className="relative z-10 grid grid-cols-4 gap-1.5 sm:gap-4 mt-4 sm:mt-6 pt-3 sm:pt-6 border-t border-white/10">
           {/* Stat 1: Total Problems */}
-          <div className="p-3.5 rounded-2xl bg-black/30 backdrop-blur-md border border-white/5 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-500/20 text-[#F97316] flex items-center justify-center shrink-0">
-              <Code2 className="w-5 h-5" />
+          <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-black/30 backdrop-blur-md border border-white/5 flex flex-col sm:flex-row items-center sm:items-center gap-1 sm:gap-3 text-center sm:text-left">
+            <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-orange-500/20 text-[#F97316] flex items-center justify-center shrink-0">
+              <Code2 className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
             <div>
-              <div className="text-lg sm:text-xl font-black">{stats.total}</div>
-              <div className="text-[11px] text-white/70 font-medium">Tổng bài tập</div>
+              <div className="text-xs sm:text-xl font-black">{stats.total}</div>
+              <div className="text-[9px] sm:text-[11px] text-white/70 font-medium truncate">Tổng bài</div>
             </div>
           </div>
 
           {/* Stat 2: Solved Problems */}
-          <div className="p-3.5 rounded-2xl bg-black/30 backdrop-blur-md border border-white/5 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+          <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-black/30 backdrop-blur-md border border-white/5 flex flex-col sm:flex-row items-center sm:items-center gap-1 sm:gap-3 text-center sm:text-left">
+            <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
             <div>
-              <div className="text-lg sm:text-xl font-black text-emerald-400">
+              <div className="text-xs sm:text-xl font-black text-emerald-400">
                 {stats.solved}{' '}
-                <span className="text-xs text-white/60 font-normal">/ {stats.total}</span>
+                <span className="text-[10px] sm:text-xs text-white/60 font-normal">/{stats.total}</span>
               </div>
-              <div className="text-[11px] text-white/70 font-medium">Đã giải (AC)</div>
+              <div className="text-[9px] sm:text-[11px] text-white/70 font-medium truncate">Đã giải</div>
             </div>
           </div>
 
           {/* Stat 3: AC Acceptance Rate */}
-          <div className="p-3.5 rounded-2xl bg-black/30 backdrop-blur-md border border-white/5 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-5 h-5" />
+          <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-black/30 backdrop-blur-md border border-white/5 flex flex-col sm:flex-row items-center sm:items-center gap-1 sm:gap-3 text-center sm:text-left">
+            <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
             <div>
-              <div className="text-lg sm:text-xl font-black">{stats.acRate}%</div>
-              <div className="text-[11px] text-white/70 font-medium">Tỷ lệ AC TB</div>
+              <div className="text-xs sm:text-xl font-black">{stats.acRate}%</div>
+              <div className="text-[9px] sm:text-[11px] text-white/70 font-medium truncate">Tỷ lệ AC</div>
             </div>
           </div>
 
           {/* Stat 4: XP Rewards & Streak */}
-          <div className="p-3.5 rounded-2xl bg-black/30 backdrop-blur-md border border-white/5 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-              <Flame className="w-5 h-5 fill-amber-400" />
+          <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-black/30 backdrop-blur-md border border-white/5 flex flex-col sm:flex-row items-center sm:items-center gap-1 sm:gap-3 text-center sm:text-left">
+            <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+              <Flame className="w-3.5 h-3.5 sm:w-5 sm:h-5 fill-amber-400" />
             </div>
             <div>
-              <div className="text-lg sm:text-xl font-black text-amber-300">
-                {userStats.xp} <span className="text-xs font-normal">XP</span>
+              <div className="text-xs sm:text-xl font-black text-amber-300">
+                {userStats.xp}
               </div>
-              <div className="text-[11px] text-white/70 font-medium">
-                Streak: {userStats.streak} ngày
+              <div className="text-[9px] sm:text-[11px] text-white/70 font-medium truncate">
+                {userStats.streak}d streak
               </div>
             </div>
           </div>
@@ -426,9 +426,9 @@ export default function ProblemBankView({
           </div>
         </div>
 
-        {/* Row 2: Tag Cloud Pills (Full-Width, Wrap gọn gàng) */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline-flex items-center gap-1">
+        {/* Row 2: Tag Cloud Pills (Full-Width, Wrap on Desktop, Horizontal Scroll on Mobile) */}
+        <div className="pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto sm:flex-wrap no-scrollbar pb-1 sm:pb-0">
+          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline-flex items-center gap-1 shrink-0">
             <Layers className="w-3.5 h-3.5 text-[#F97316]" /> Chuyên đề:
           </span>
           {tagList.map((tag) => {
@@ -527,7 +527,7 @@ export default function ProblemBankView({
                 <div
                   key={code}
                   onClick={() => onSelectProblem(prob)}
-                  className="p-4 sm:px-6 hover:bg-orange-50/30 dark:hover:bg-slate-800/40 transition-colors cursor-pointer group flex flex-col lg:grid lg:grid-cols-12 lg:items-center gap-3 lg:gap-4"
+                  className="p-3 sm:p-4 sm:px-6 hover:bg-orange-50/30 dark:hover:bg-slate-800/40 transition-colors cursor-pointer group flex flex-col lg:grid lg:grid-cols-12 lg:items-center gap-2 sm:gap-3 lg:gap-4"
                 >
                   {/* 1. Status Column */}
                   <div className="lg:col-span-1 flex items-center justify-between lg:justify-center">

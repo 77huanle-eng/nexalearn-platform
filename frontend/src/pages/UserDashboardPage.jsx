@@ -621,7 +621,7 @@ export default function UserDashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
             {/* Left: Active Course Resume Card or Empty-State Hero Banner (8 cols) */}
-            <div className="lg:col-span-8 bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden flex flex-col justify-between">
+            <div className="lg:col-span-8 bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white rounded-2xl p-4 sm:p-7 shadow-xl relative overflow-hidden flex flex-col justify-between">
               {/* Subtle background glow */}
               <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
               <div className="absolute -bottom-10 -left-10 w-60 h-60 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -629,53 +629,53 @@ export default function UserDashboardPage() {
               {!resumeCourse ? (
                 <div className="relative z-10 flex flex-col justify-between h-full">
                   <div>
-                    <div className="flex items-center gap-2.5 mb-4">
-                      <span className="px-3 py-1 text-[11px] font-black uppercase tracking-wider rounded-md bg-white/10 text-blue-200 border border-white/10 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#FF6A00]" />
+                    <div className="flex items-center gap-2.5 mb-3 sm:mb-4">
+                      <span className="px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wider rounded-md bg-white/10 text-blue-200 border border-white/10 flex items-center gap-1.5">
+                        <Sparkles className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#FF6A00]" />
                         <span>HÀNH TRÌNH HỌC TẬP • BẮT ĐẦU NGAY</span>
                       </span>
                     </div>
 
-                    <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-3">
+                    <h2 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white mb-2 sm:mb-3">
                       Chào mừng bạn đến với NexaLearn!
                     </h2>
-                    <p className="text-sm text-slate-300 leading-relaxed max-w-2xl mb-6">
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl mb-3 sm:mb-6">
                       Bạn hiện chưa đăng ký khóa học nào. Hãy khám phá thư viện khóa học công nghệ chuẩn quốc tế và đăng ký môn học yêu thích để hệ thống lập lộ trình học tập, theo dõi tiến độ và tự động cấp chứng chỉ khi hoàn thành.
                     </p>
 
                     {/* Quick Stats */}
-                    <div className="inline-flex flex-wrap items-center gap-3 p-3 sm:px-4 sm:py-2.5 rounded-xl bg-white/5 border border-white/10 mb-6 text-xs sm:text-sm text-slate-300 font-semibold">
-                      <div className="flex items-center gap-2">
-                        <BookOpen className="w-4 h-4 text-blue-400" />
+                    <div className="inline-flex flex-wrap items-center gap-2.5 sm:gap-3 p-2.5 sm:px-4 sm:py-2.5 rounded-xl bg-white/5 border border-white/10 mb-3 sm:mb-6 text-xs sm:text-sm text-slate-300 font-semibold">
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400" />
                         <span>0 Khóa học đã đăng ký</span>
                       </div>
                       <span className="text-slate-500">•</span>
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-amber-400" />
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
                         <span>0 Giờ tích lũy</span>
                       </div>
                       <span className="text-slate-500">•</span>
-                      <div className="flex items-center gap-2">
-                        <Award className="w-4 h-4 text-emerald-400" />
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
                         <span>0 Chứng chỉ</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Empty State CTAs */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
                     <button
                       type="button"
                       onClick={() => navigate('/catalog')}
-                      className="px-6 py-3.5 text-sm font-extrabold text-white bg-[#FF6A00] hover:bg-[#EA580C] active:scale-98 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-orange-950/40 cursor-pointer"
+                      className="px-5 sm:px-6 py-2.5 sm:py-3.5 text-xs sm:text-sm font-extrabold text-white bg-[#FF6A00] hover:bg-[#EA580C] active:scale-98 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-orange-950/40 cursor-pointer"
                     >
-                      <Sparkles className="w-5 h-5 fill-white text-[#FF6A00]" />
+                      <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 fill-white text-[#FF6A00]" />
                       <span>Khám phá danh mục khóa học ngay</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate('/degrees')}
-                      className="px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 hover:text-white bg-white/10 hover:bg-white/15 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="px-4 sm:px-5 py-2.5 sm:py-3.5 text-xs sm:text-sm font-bold text-slate-200 hover:text-white bg-white/10 hover:bg-white/15 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
                       title="Xem các chương trình văn bằng Đại học quốc tế"
                     >
                       <GraduationCap className="w-4 h-4 text-blue-300" />
@@ -687,62 +687,62 @@ export default function UserDashboardPage() {
               ) : (
                 <div className="relative z-10 flex flex-col justify-between h-full">
                   <div>
-                    <div className="flex items-center justify-between gap-4 mb-4">
+                    <div className="flex items-center justify-between gap-4 mb-3 sm:mb-4">
                       <div className="flex items-center gap-2.5">
-                        <span className="px-2.5 py-1 text-[11px] font-black uppercase tracking-wider rounded-md bg-white/10 text-blue-200 border border-white/10">
+                        <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wider rounded-md bg-white/10 text-blue-200 border border-white/10">
                           {resumeCourse?.category || resumeCourse?.partner || 'NEXALEARN CURRICULUM'}
                         </span>
                         <span className="text-xs text-slate-300 font-medium hidden sm:inline">
                           {activeEnrolledList.length} khóa học đang theo học
                         </span>
                       </div>
-                      <span className="text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+                      <span className="text-[11px] sm:text-xs font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
                         Đang theo học
                       </span>
                     </div>
 
-                    <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2">
+                    <h2 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white mb-1.5 sm:mb-2">
                       {resumeCourse?.title || 'Khám phá lộ trình học tập công nghệ tại NexaLearn'}
                     </h2>
-                    <p className="text-xs sm:text-sm text-slate-300 line-clamp-2 max-w-2xl mb-6">
+                    <p className="text-xs sm:text-sm text-slate-300 line-clamp-2 max-w-2xl mb-3 sm:mb-6">
                       {resumeCourse?.description ||
                         'Chọn khóa học từ danh mục thực tế để bắt đầu theo dõi tiến độ bài giảng, thực hành phòng lab và tích lũy chứng chỉ.'}
                     </p>
 
                     {/* Course Progress Bar */}
-                    <div className="mb-6 bg-white/10 backdrop-blur-xs p-4 rounded-xl border border-white/10">
+                    <div className="mb-3 sm:mb-6 bg-white/10 backdrop-blur-xs p-3 sm:p-4 rounded-xl border border-white/10">
                       <div className="flex items-center justify-between text-xs mb-2">
                         <span className="text-slate-300 font-medium">Tiến độ khóa học</span>
                         <span className="font-extrabold text-blue-300">
                           {Math.round(Number(resumeCourse?.progress || 0))}% hoàn thành
                         </span>
                       </div>
-                      <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-white/10">
+                      <div className="w-full h-2.5 sm:h-3 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-white/10">
                         <div
                           className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full transition-all duration-700 shadow-xs"
                           style={{ width: `${Math.min(100, Math.round(Number(resumeCourse?.progress || 0)))}%` }}
                         />
                       </div>
-                      <div className="mt-2 text-[11px] text-slate-400 flex items-center justify-between">
+                      <div className="mt-2 text-[10px] sm:text-[11px] text-slate-400 flex items-center justify-between">
                         <span>Giảng viên: {resumeCourse?.instructor_name || resumeCourse?.partner || 'NexaLearn Faculty'}</span>
                         <span>{resumeCourse?.level || 'All Levels'}</span>
                       </div>
                     </div>
 
                     {/* Next Lesson Preview Box */}
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="flex items-start gap-3">
-                        <div className="p-2.5 rounded-lg bg-blue-600/30 text-blue-300 shrink-0 mt-0.5">
-                          <PlayCircle className="w-5 h-5 text-blue-300" />
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-3 sm:p-4 mb-3 sm:mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                      <div className="flex items-start gap-2.5 sm:gap-3">
+                        <div className="p-2 sm:p-2.5 rounded-lg bg-blue-600/30 text-blue-300 shrink-0 mt-0.5">
+                          <PlayCircle className="w-4 h-4 sm:w-5 sm:h-5 text-blue-300" />
                         </div>
                         <div>
-                          <div className="text-[11px] font-semibold text-blue-300 uppercase tracking-wider">
+                          <div className="text-[10px] sm:text-[11px] font-semibold text-blue-300 uppercase tracking-wider">
                             Bước học tiếp theo
                           </div>
-                          <div className="text-sm font-bold text-white mt-0.5">
+                          <div className="text-xs sm:text-sm font-bold text-white mt-0.5">
                             {resumeCourse?.nextLesson?.title || resumeCourse?.title || 'Xem danh mục khóa học'}
                           </div>
-                          <div className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
+                          <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5 flex items-center gap-2">
                             <span>Video & Bài tập thực hành</span>
                             <span>•</span>
                             <span className="flex items-center gap-1">
@@ -755,17 +755,17 @@ export default function UserDashboardPage() {
                   </div>
 
                   {/* Actions Footer */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
                     <button
                       onClick={() => navigate(resumeRoute)}
-                      className="px-6 py-3.5 text-sm font-extrabold text-white bg-[#FF6A00] hover:bg-[#EA580C] active:scale-98 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-blue-900/50 cursor-pointer"
+                      className="px-5 sm:px-6 py-2.5 sm:py-3.5 text-xs sm:text-sm font-extrabold text-white bg-[#FF6A00] hover:bg-[#EA580C] active:scale-98 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-blue-900/50 cursor-pointer"
                     >
-                      <PlayCircle className="w-5 h-5 fill-white text-[#FF6A00]" />
+                      <PlayCircle className="w-4 h-4 sm:w-5 sm:h-5 fill-white text-[#FF6A00]" />
                       <span>{activeEnrolledList.length > 0 ? 'Tiếp tục học tập' : 'Xem khóa học ngay'}</span>
                     </button>
                     <button
                       onClick={() => navigate('/my-courses')}
-                      className="px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 hover:text-white bg-white/10 hover:bg-white/15 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="px-4 sm:px-5 py-2.5 sm:py-3.5 text-xs sm:text-sm font-bold text-slate-200 hover:text-white bg-white/10 hover:bg-white/15 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
                       title="Xem tất cả các khóa học bạn đã đăng ký sở hữu"
                     >
                       <BookOpen className="w-4 h-4 text-[#FF6A00]" />
@@ -778,10 +778,10 @@ export default function UserDashboardPage() {
             </div>
 
             {/* Right: Goals & Learning Streak Sidebar (4 cols) */}
-            <div className="lg:col-span-4 flex flex-col gap-6">
+            <div className="lg:col-span-4 flex flex-col gap-4 sm:gap-6">
 
               {/* Card 1: {t('learningGoal')} - Real-Time Dynamic & Read-Only Checkboxes */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <Target className="w-4 h-4 text-[#FF6A00] dark:text-blue-400" />
@@ -942,7 +942,7 @@ export default function UserDashboardPage() {
               </div>
 
               {/* Card 2: Chuỗi học tập (Streak & Weekly Progress) */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs relative overflow-hidden">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xs relative overflow-hidden">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <AnimatedFlame size="sm" showSparks={true} />
@@ -1123,9 +1123,9 @@ export default function UserDashboardPage() {
             </div>
 
             {/* Mobile: Horizontal Swipe Carousel | Tablet/Desktop: 2-4 Col Grid */}
-            <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3.5 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
               {newestCourses.map((course) => (
-                <div key={course.id} className="w-[268px] shrink-0 snap-start sm:w-auto sm:shrink flex">
+                <div key={course.id} className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink flex">
                   <div className="w-full flex flex-col">
                     <CourseCard
                       course={course}
@@ -1170,9 +1170,9 @@ export default function UserDashboardPage() {
               </div>
 
               {/* Mobile: Horizontal Swipe Carousel | Tablet/Desktop: 2-4 Col Grid */}
-              <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3.5 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
                 {(activeTab === group.id ? group.courses : group.courses.slice(0, 4)).map((course) => (
-                  <div key={course.id} className="w-[268px] shrink-0 snap-start sm:w-auto sm:shrink flex">
+                  <div key={course.id} className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink flex">
                     <div className="w-full flex flex-col">
                       <CourseCard
                         course={course}

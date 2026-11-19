@@ -1,5 +1,5 @@
 /* NexaLearn PWA Service Worker — Android & iOS Standalone Support */
-const CACHE_NAME = 'nexalearn-pwa-v4';
+const CACHE_NAME = 'nexalearn-pwa-v5';
 const STATIC_PRECACHE = [
   '/manifest.webmanifest',
   '/offline.html',

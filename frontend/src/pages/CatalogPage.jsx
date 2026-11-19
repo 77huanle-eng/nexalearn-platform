@@ -421,8 +421,8 @@ export default function CatalogPage() {
       {/* Mobile App Quick-Shortcuts Strip (< md) */}
       <MobileQuickShortcuts />
 
-      {/* ==================== 1. HERO BENTO BANNER ==================== */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#10182B] border border-[#27334B] text-white p-5 sm:p-10 lg:p-14 shadow-2xl">
+      {/* ==================== 1. HERO BENTO BANNER (Desktop/Tablet Only) ==================== */}
+      <div className="hidden md:block relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#10182B] border border-[#27334B] text-white p-5 sm:p-10 lg:p-14 shadow-2xl">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#FF6A00]/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -476,14 +476,14 @@ export default function CatalogPage() {
       </div>
 
       {/* ==================== 1B. STUDENT SMART COURSE SEARCH & ON-DEMAND AI SYNTHESIS ==================== */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#16213A] to-[#1E293B] border border-orange-500/30 text-white p-4 sm:p-8 lg:p-9 shadow-2xl">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#16213A] to-[#1E293B] border border-orange-500/30 text-white p-3.5 sm:p-8 lg:p-9 shadow-2xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#FF6A00]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-[11px] font-black tracking-wider uppercase text-[#FF9D1E]">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF6A00] animate-spin" />
+        <div className="relative z-10 space-y-3 sm:space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-[10px] sm:text-[11px] font-black tracking-wider uppercase text-[#FF9D1E]">
+              <Sparkles className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#FF6A00] animate-spin" />
               <span>Hệ Thống Biên Soạn Khóa Học NexaLearn</span>
             </div>
             <span className="text-xs text-slate-400 font-medium hidden sm:inline-block">
@@ -491,21 +491,21 @@ export default function CatalogPage() {
             </span>
           </div>
 
-          <div className="space-y-1.5">
-            <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
-              <Sparkles className="w-6 h-6 text-[#FF6A00] shrink-0" />
+          <div className="space-y-1 sm:space-y-1.5">
+            <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2">
+              <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-[#FF6A00] shrink-0" />
               <span>Bạn Muốn Học Gì? Hệ Thống Sẽ Biên Soạn Khóa Học Cho Bạn</span>
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 font-normal leading-relaxed max-w-3xl">
-              Nhập bất kỳ môn học, kỹ năng hay lĩnh vực nào bạn quan tâm. Bạn có thể chọn học ngay các khóa học có sẵn, hoặc <strong>yêu cầu hệ thống của chúng tôi tự động biên soạn một khóa học hoàn chỉnh riêng cho bạn</strong>!
+            <p className="text-xs sm:text-sm text-slate-300 font-normal leading-relaxed max-w-3xl line-clamp-2 sm:line-clamp-none">
+              Nhập bất kỳ môn học, kỹ năng hay lĩnh vực nào bạn quan tâm. Bạn có thể chọn học ngay các khóa học có sẵn, hoặc <strong>yêu cầu hệ thống tự động biên soạn khóa học riêng cho bạn</strong>!
             </p>
           </div>
 
           {/* Form Input + 2 Action Buttons */}
-          <form onSubmit={handleStudentSearch} className="pt-2 space-y-3">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-2xl bg-[#0B1120]/80 border border-slate-700/80 shadow-inner focus-within:border-[#FF6A00] transition-colors">
-              <div className="flex items-center gap-3 px-3 py-2 flex-1 min-w-0">
-                <Search className="w-5 h-5 text-slate-400 shrink-0" />
+          <form onSubmit={handleStudentSearch} className="pt-1 sm:pt-2 space-y-2 sm:space-y-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-[#0B1120]/80 border border-slate-700/80 shadow-inner focus-within:border-[#FF6A00] transition-colors">
+              <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1 sm:py-2 flex-1 min-w-0">
+                <Search className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 shrink-0" />
                 <input
                   type="text"
                   value={agentInput}
@@ -514,40 +514,43 @@ export default function CatalogPage() {
                     useAppStore.getState().setSearchQuery(e.target.value);
                   }}
                   placeholder="Nhập môn học hoặc kỹ năng muốn học..."
-                  className="w-full bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none"
+                  className="w-full bg-transparent text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none"
                   disabled={isSynthesizing}
                 />
               </div>
 
-              {/* Action 1: Search Existing */}
-              <button
-                type="submit"
-                className="px-5 py-3 rounded-xl bg-[#16213A] hover:bg-[#202E50] text-slate-200 hover:text-white border border-slate-700 hover:border-slate-500 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 shrink-0 cursor-pointer"
-              >
-                <Search className="w-4 h-4 text-slate-300" />
-                <span>Tìm Khóa Học</span>
-              </button>
+              {/* Action Buttons: 2-col on mobile, flex-row on sm */}
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:gap-2 shrink-0">
+                {/* Action 1: Search Existing */}
+                <button
+                  type="submit"
+                  className="px-3 sm:px-5 py-2 sm:py-3 rounded-lg sm:rounded-xl bg-[#16213A] hover:bg-[#202E50] text-slate-200 hover:text-white border border-slate-700 hover:border-slate-500 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
+                >
+                  <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300" />
+                  <span>Tìm Khóa</span>
+                </button>
 
-              {/* Action 2: Synthesize New Course On-Demand */}
-              <button
-                type="button"
-                onClick={() => handleStartSynthesis(agentInput)}
-                disabled={isSynthesizing || !agentInput.trim()}
-                className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#FF6A00] to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-orange-500/30 transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50 active:scale-98"
-                title="Hệ thống sẽ tự động tổng hợp và biên soạn ngay khóa học riêng cho bạn!"
-              >
-                {isSynthesizing ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Hệ Thống Đang Biên Soạn...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>⚡ Yêu Cầu Biên Soạn Khóa Học Này</span>
-                  </>
-                )}
-              </button>
+                {/* Action 2: Synthesize New Course On-Demand */}
+                <button
+                  type="button"
+                  onClick={() => handleStartSynthesis(agentInput)}
+                  disabled={isSynthesizing || !agentInput.trim()}
+                  className="px-3 sm:px-6 py-2 sm:py-3 rounded-lg sm:rounded-xl bg-gradient-to-r from-[#FF6A00] to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-orange-500/30 transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
+                  title="Hệ thống sẽ tự động tổng hợp và biên soạn ngay khóa học riêng cho bạn!"
+                >
+                  {isSynthesizing ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
+                      <span>Đang Soạn...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <span>⚡ Yêu Cầu Soạn</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* In-Form Live Agent Status Banner */}
@@ -781,7 +784,7 @@ export default function CatalogPage() {
                   </div>
 
                   {/* Course Details */}
-                  <div className="p-5 space-y-3">
+                  <div className="p-3.5 sm:p-5 space-y-2.5 sm:space-y-3">
                     {/* Rating & Reviews */}
                     {rating ? (
                       <div className="flex items-center gap-1.5 text-xs text-amber-500 font-bold">
@@ -809,7 +812,7 @@ export default function CatalogPage() {
                     </p>
 
                     {/* Metadata chips */}
-                    <div className="flex items-center gap-4 text-[11px] font-medium text-slate-500 dark:text-slate-400 pt-1">
+                    <div className="flex items-center gap-3 sm:gap-4 text-[11px] font-medium text-slate-500 dark:text-slate-400 pt-0.5 sm:pt-1">
                       <span className="flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
                         {typeof hours === 'string' && (hours.includes('tuần') || hours.includes('giờ')) ? hours : `${hours} giờ học`}
@@ -821,17 +824,17 @@ export default function CatalogPage() {
                     </div>
 
                     {/* Pricing Tag Bar */}
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div className="pt-2.5 sm:pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                       {course.is_free ? (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-base font-black text-emerald-600 dark:text-emerald-400">0 ₫</span>
+                          <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400">0 ₫</span>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                             Miễn Phí
                           </span>
                         </div>
                       ) : (
                         <div className="flex items-baseline gap-2">
-                          <span className="text-base font-black text-[#FF6A00]">
+                          <span className="text-sm sm:text-base font-black text-[#FF6A00]">
                             {(course.price ?? 0).toLocaleString('vi-VN')} ₫
                           </span>
                           {course.original_price && course.original_price > (course.price ?? 0) ? (
@@ -852,7 +855,7 @@ export default function CatalogPage() {
                 </div>
 
                 {/* Card Action Button */}
-                <div className="p-5 pt-0">
+                <div className="p-3.5 sm:p-5 pt-0">
                   {isEnrolled ? (
                     <button
                       onClick={(e) => {

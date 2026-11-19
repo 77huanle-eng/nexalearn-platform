@@ -231,45 +231,45 @@ export default function PartnerPortalPage() {
   return (
     <div className="space-y-8 pb-20">
       {/* 1. HERO BANNER */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#080D1C] via-[#10182B] to-[#1A2542] text-white p-6 sm:p-10 lg:p-12 border border-[#27334B] shadow-2xl">
+      <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#080D1C] via-[#10182B] to-[#1A2542] text-white p-4 sm:p-10 lg:p-12 border border-[#27334B] shadow-2xl">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#FF6A00]/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-sky-500/15 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 max-w-4xl space-y-5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-amber-300">
-            <Handshake className="w-4 h-4 text-[#FF6A00]" />
-            <span>NexaLearn Partner Hub • Cổng Liên Kết Trường Học &amp; Doanh Nghiệp</span>
+        <div className="relative z-10 max-w-4xl space-y-3.5 sm:space-y-5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white/10 border border-white/15 text-[10px] sm:text-xs font-bold text-amber-300">
+            <Handshake className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF6A00]" />
+            <span>NexaLearn Partner Hub &bull; Cổng Liên Kết Trường &amp; DN</span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
+          <h1 className="text-xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
             Đăng ký Khóa học Trường học &amp;{' '}
             <span className="text-[#FF6A00]">Liên kết Đối tác Doanh nghiệp</span>
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
+          <p className="text-xs sm:text-base text-slate-300 leading-relaxed max-w-2xl line-clamp-3 sm:line-clamp-none">
             Không gian riêng dành cho các Trường Đại học, Cao đẳng, Học viện và Trung tâm đào tạo đăng ký xuất bản khóa học, chương trình đào tạo theo đơn đặt hàng và kết nối trực tiếp sinh viên với mạng lưới doanh nghiệp tuyển dụng.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-              <GraduationCap className="w-5 h-5 text-[#FF6A00] shrink-0 mt-0.5" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 pt-1 sm:pt-2">
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10 flex items-start gap-2.5 sm:gap-3">
+              <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5 text-[#FF6A00] shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-extrabold">Chuẩn hóa Đề cương Trường học</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Xuất bản đa ngành, hỗ trợ công nhận tín chỉ &amp; LMS AI.</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Xuất bản đa ngành, hỗ trợ công nhận tín chỉ &amp; LMS AI.</p>
               </div>
             </div>
-            <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-              <Briefcase className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10 flex items-start gap-2.5 sm:gap-3">
+              <Briefcase className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-extrabold">Kết nối Doanh nghiệp Đầu ra</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Gắn trực tiếp đối tác tuyển dụng, thực tập và học bổng.</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Gắn trực tiếp đối tác tuyển dụng, thực tập và học bổng.</p>
               </div>
             </div>
-            <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-              <ShieldCheck className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10 flex items-start gap-2.5 sm:gap-3">
+              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400 shrink-0 mt-0.5" />
               <div>
                 <p className="text-xs font-extrabold">Chứng chỉ số NIST PQC</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Đồng cấp văn bằng số xác thực chống giả mạo cho doanh nghiệp.</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Đồng cấp văn bằng số xác thực chống giả mạo cho doanh nghiệp.</p>
               </div>
             </div>
           </div>
