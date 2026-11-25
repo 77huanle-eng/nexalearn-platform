@@ -1,3 +1,9 @@
+import {
+  STAGE1_WARMUP_QUESTIONS,
+  INITIAL_QUESTIONS,
+  STAGE3_CASE_STUDIES,
+  LEVEL_METADATA,
+} from '../data/mockInterviewData';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Radar,
@@ -248,280 +254,7 @@ function buildFallbackStage3Challenge(track, level) {
   };
 }
 
-// GIAI ĐOẠN 1: CÂU HỎI MỞ ĐẦU & CV THEO ROLE & LEVEL
-const STAGE1_WARMUP_QUESTIONS = {
-  'AI & Machine Learning Engineer': {
-    Junior: {
-      question: 'Chào bạn! Hãy giới thiệu ngắn gọn về bản thân, nền tảng toán học / Machine Learning của bạn và một dự án AI/Data bạn từng tự tay xây dựng hoặc huấn luyện.',
-      tips: [
-        'Giới thiệu súc tích: Họ tên, trường/khóa học và đam mê với AI/Data.',
-        'Mô tả dự án: Vấn đề giải quyết, dataset sử dụng, thuật toán lựa chọn và kết quả đạt được.',
-        'Tech stack: Python, PyTorch/TensorFlow, Pandas, Scikit-Learn.',
-      ],
-    },
-    Mid: {
-      question: 'Chào bạn! Hãy tóm tắt hành trình kỹ thuật của bạn, chia sẻ về một Data Pipeline hoặc mô hình ML/LLM phức tạp nhất bạn từng đưa lên môi trường Production và giải quyết bài toán gì cho doanh nghiệp?',
-      tips: [
-        'Nêu rõ vai trò của bạn trong pipeline: Data collection, Preprocessing, Feature Engineering hay Model Serving.',
-        'Các thách thức gặp phải: Data drift, latency inference, hoặc tối ưu hóa GPU/CPU cost.',
-        'Chỉ số đo lường thực tế: Latency giảm bao nhiêu, Accuracy / F1-score hay tác động kinh doanh.',
-      ],
-    },
-    Senior: {
-      question: 'Chào bạn! Với vai trò Senior AI/ML Architect, hãy chia sẻ về triết lý thiết kế hệ thống AI của bạn, cách bạn cân bằng giữa chi phí suy luận (Inference Cost), độ trễ (Latency) và độ chính xác trong các hệ thống Multi-Agent hoặc Large Language Model quy mô lớn.',
-      tips: [
-        'Tầm nhìn kiến trúc: Hybrid RAG, Fine-tuning vs Prompt Engineering, Caching Vector embeddings.',
-        'Quản trị rủi ro: Hallucination mitigation, Guardrails, Data Governance và Privacy.',
-        'Kinh nghiệm dẫn dắt: Mentoring kỹ sư trẻ, phối hợp liên phòng ban với Data Eng và Product.',
-      ],
-    },
-  },
-  'Backend & Distributed Systems': {
-    Junior: {
-      question: 'Chào bạn! Hãy giới thiệu ngắn gọn về bản thân, các ngôn ngữ / framework backend bạn thành thạo nhất (Python/FastAPI, Node.js, Go) và kiến trúc API của dự án gần nhất bạn từng xây dựng.',
-      tips: [
-        'Giới thiệu bản thân và lý do chọn con đường Backend Engineering.',
-        'Mô tả kiến trúc RESTful API, cách tổ chức Router, Service layer và kết nối Database.',
-        'Cách bạn test API: Unit test, Postman, Swagger UI.',
-      ],
-    },
-    Mid: {
-      question: 'Chào bạn! Hãy chia sẻ về kinh nghiệm làm việc với hệ thống backend phân tán, cơ sở dữ liệu quy mô lớn và cách bạn từng thiết kế hoặc tối ưu một endpoint chịu tải cao (High Concurrency / Traffic Spike).',
-      tips: [
-        'Nêu bài toán thực tế: Tình trạng bottleneck tại database hay CPU-bound logic.',
-        'Giải pháp đã triển khai: Connection pooling, Redis caching layer, Database Indexing, Asynchronous worker.',
-        'Kết quả đo lường: QPS (Queries per second) tăng bao nhiêu lần, P99 latency giảm như thế nào.',
-      ],
-    },
-    Senior: {
-      question: 'Chào bạn! Hãy chia sẻ về một quyết định kiến trúc hệ thống trọng yếu bạn từng đưa ra (ví dụ: Chuyển đổi Monolith sang Microservices, hoặc triển khai Event-Driven Architecture với Kafka/RabbitMQ), các trade-offs bạn phải chấp nhận và bài học rút ra.',
-      tips: [
-        'Bối cảnh kinh doanh và lý do buộc phải thay đổi kiến trúc.',
-        'Phân tích Trade-offs: Tính nhất quán dữ liệu (Data Consistency vs Availability - Định lý CAP).',
-        'Chiến lược di chuyển không downtime (Zero-downtime Migration / Blue-Green Deployment).',
-      ],
-    },
-  },
-  'Cybersecurity & Post-Quantum': {
-    Junior: {
-      question: 'Chào bạn! Hãy giới thiệu bản thân, nền tảng an toàn thông tin, các phòng lab CTF hoặc chứng chỉ an ninh mạng bạn từng tham gia và kinh nghiệm rà quét lỗ hổng ứng dụng (OWASP Top 10).',
-      tips: [
-        'Giới thiệu học vấn, đam mê với mảng An toàn thông tin / Cyber Defense.',
-        'Kinh nghiệm thực hành với OWASP Top 10: SQLi, XSS, Broken Authentication.',
-        'Công cụ từng sử dụng: Wireshark, Burp Suite, Nmap.',
-      ],
-    },
-    Mid: {
-      question: 'Chào bạn! Hãy chia sẻ về kinh nghiệm triển khai DevSecOps, thiết lập mô hình Zero Trust và một sự cố an ninh bảo mật (Security Incident) thực tế bạn từng tham gia ứng phó hoặc điều tra (Incident Response).',
-      tips: [
-        'Quy trình CI/CD tích hợp SAST/DAST scanner (SonarQube, Snyk, Trivy).',
-        'Chiến lược xác thực Zero Trust: Multi-Factor Authentication (MFA), Mutual TLS (mTLS), Principle of Least Privilege.',
-        'Quy trình ứng phó sự cố: Triage, Containment, Eradication, Post-incident Root Cause Analysis.',
-      ],
-    },
-    Senior: {
-      question: 'Chào bạn! Hãy chia sẻ tầm nhìn và chiến lược của bạn về an ninh bảo mật doanh nghiệp trong kỷ nguyên điện toán lượng tử (Post-Quantum Cryptography - PQC), và cách bạn lập kế hoạch di trú thuật toán mật mã (Crypto-Agility) cho hạ tầng trọng yếu.',
-      tips: [
-        'Phân tích nguy cơ Harvest Now, Decrypt Later đối với RSA / ECC.',
-        'Tiêu chuẩn PQC mới của NIST (FIPS 203 ML-KEM, FIPS 204 ML-DSA Dilithium).',
-        'Chiến lược Crypto-Agility: Tách rời tầng mật mã, cho phép hoán đổi thuật toán mà không cần sửa code lõi.',
-      ],
-    },
-  },
-  'Frontend Architect & WebXR': {
-    Junior: {
-      question: 'Chào bạn! Hãy giới thiệu ngắn gọn về bản thân, cơ duyên theo đuổi Frontend Engineering, các công nghệ bạn thành thạo (React, TypeScript, CSS/Tailwind) và dự án web tâm đắc nhất bạn từng tự tay xây dựng.',
-      tips: [
-        'Giới thiệu bản thân và sự say mê với việc kiến tạo trải nghiệm người dùng mượt mà.',
-        'Chia sẻ về ứng dụng đã làm: Chức năng chính, cách quản lý component và gọi API.',
-        'Ý thức về Clean Code, Responsive Design trên mọi màn hình mobile/desktop.',
-      ],
-    },
-    Mid: {
-      question: 'Chào bạn! Hãy chia sẻ về kinh nghiệm tối ưu Web Vitals (LCP, FID, CLS), kiến trúc quản lý state quy mô lớn trong React và cách bạn phối hợp nhịp nhàng giữa UI/UX Designer và Backend team.',
-      tips: [
-        'Phương pháp đo đạc hiệu năng: Lighthouse, Chrome DevTools Performance Profiler.',
-        'Các giải pháp tối ưu: Code-splitting, React.lazy, Dynamic Import, Image Optimization (WebP), Memoization.',
-        'Quản lý state: Context API, Zustand/Redux Toolkit, Server State với React Query / TanStack.',
-      ],
-    },
-    Senior: {
-      question: 'Chào bạn! Với vai trò Frontend Architect, hãy chia sẻ về kinh nghiệm của bạn trong việc chuẩn hóa Design System cho toàn công ty, kiến trúc Micro-Frontend hoặc xây dựng giao diện tương tác cao (Canvas WebGL / WebXR / Real-time Streaming 60fps) cho hàng triệu người dùng.',
-      tips: [
-        'Triết lý thiết kế hệ thống UI: Scalability, Accessibility (a11y), Tokenization trong Design System.',
-        'Chiến lược Micro-Frontend: Module Federation, Iframe vs Web Components, chia sẻ shared state và dependencies.',
-        'Hiệu năng đồ họa cao cấp: OffscreenCanvas, Web Workers, Virtualized Windowing, chống Memory Leak.',
-      ],
-    },
-  },
-};
-
-// GIAI ĐOẠN 2: BỘ CÂU HỎI KỸ THUẬT CHUYÊN SÂU 3 CẤP ĐỘ
-const INITIAL_QUESTIONS = [
-  // 1. AI & Machine Learning Engineer
-  {
-    id: 1,
-    role: 'AI & Machine Learning Engineer',
-    topic: 'Machine Learning Fundamentals',
-    difficulty: 'Junior',
-    question:
-      'Hiện tượng Overfitting là gì? Nêu các phương pháp cơ bản nhất để phát hiện và ngăn chặn Overfitting trong quá trình huấn luyện mô hình?',
-    key_points_expected: [
-      'Overfitting xảy ra khi mô hình ghi nhớ cả nhiễu trên tập train nhưng dự đoán kém trên tập validation/test',
-      'Phát hiện qua sự chênh lệch lớn giữa Training Loss và Validation Loss (Generalization Gap)',
-      'Ngăn chặn bằng Regularization (L1/L2, Dropout), Data Augmentation, Early Stopping, Cross-Validation',
-    ],
-  },
-  {
-    id: 2,
-    role: 'AI & Machine Learning Engineer',
-    topic: 'RAG Architecture & Vector Search',
-    difficulty: 'Mid',
-    question:
-      'Trong hệ thống RAG (Retrieval-Augmented Generation), làm thế nào để tối ưu hóa Chunking Strategy và Vector Search để LLM trả lời chính xác, tránh hiện tượng Hallucination?',
-    key_points_expected: [
-      'Áp dụng Semantic Chunking hoặc Recursive Character kết hợp Overlap thích hợp (10-20%)',
-      'Sử dụng Hybrid Search kết hợp Dense Vector (Cosine Similarity) và Sparse Keyword (BM25)',
-      'Dùng Re-ranking (Cross-Encoder) sắp xếp lại top tài liệu trước khi đưa vào Context Window',
-    ],
-  },
-  {
-    id: 3,
-    role: 'AI & Machine Learning Engineer',
-    topic: 'Transformer & Self-Attention',
-    difficulty: 'Senior',
-    question:
-      'Hãy giải thích sự khác biệt cốt lõi giữa Self-Attention và Cross-Attention trong kiến trúc Transformer tiêu chuẩn, và khi nào cần dùng Positional Encoding?',
-    key_points_expected: [
-      'Self-Attention tính toán ma trận Q, K, V từ cùng một chuỗi đầu vào',
-      'Cross-Attention nhận Query từ Decoder và Key/Value từ Encoder',
-      'Positional Encoding cung cấp thông tin thứ tự từ do cơ chế Attention bất biến vị trí',
-    ],
-  },
-
-  // 2. Backend & Distributed Systems
-  {
-    id: 4,
-    role: 'Backend & Distributed Systems',
-    topic: 'RESTful API & Database Optimization',
-    difficulty: 'Junior',
-    question:
-      'Sự khác biệt giữa HTTP PUT và PATCH là gì? Khi nào bạn nên đánh Index cho một cột trong cơ sở dữ liệu MySQL và khi nào KHÔNG nên?',
-    key_points_expected: [
-      'PUT thay thế toàn bộ tài nguyên (Idempotent), trong khi PATCH cập nhật từng phần',
-      'Đánh Index trên các cột thường xuyên xuất hiện trong WHERE, JOIN, ORDER BY có Cardinality cao',
-      'Tránh đánh Index trên các cột có Cardinality thấp (như giới tính) hoặc bảng có tần suất ghi rất cao',
-    ],
-  },
-  {
-    id: 5,
-    role: 'Backend & Distributed Systems',
-    topic: 'Caching Strategy & Asynchronous Tasks',
-    difficulty: 'Mid',
-    question:
-      'Hãy trình bày chiến lược Cache-Aside với Redis để tăng tốc độ truy vấn cơ sở dữ liệu, và cách giải quyết bài toán Cache Invalidation (xóa cache khi dữ liệu thay đổi)?',
-    key_points_expected: [
-      'Ứng dụng kiểm tra Redis trước, nếu Cache Hit thì trả về; nếu Cache Miss thì truy vấn DB rồi ghi vào Redis',
-      'Khi cập nhật DB, thực hiện xóa key cache (Cache Eviction) thay vì cố ghi đè ngay lập tức',
-      'Thiết lập TTL ngẫu nhiên và dùng Distributed Locking để chống Cache Stampede / Cache Avalanche',
-    ],
-  },
-  {
-    id: 6,
-    role: 'Backend & Distributed Systems',
-    topic: 'Distributed Multi-Agent Architecture',
-    difficulty: 'Senior',
-    question:
-      'Trong hệ thống đa tác tử (Multi-Agent Swarms), làm thế nào để tránh tình trạng deadlock hoặc xung đột trạng thái giữa các node khi chạy theo chu trình bất đồng bộ?',
-    key_points_expected: [
-      'Sử dụng kiến trúc StateGraph có checkpointing bền bỉ',
-      'Cơ chế phân tán khóa phân tán (Distributed Locking với Redis/Redlock)',
-      'Event-Driven Outbox pattern đảm bảo tính nhất quán dữ liệu cuối cùng (Eventual Consistency)',
-    ],
-  },
-
-  // 3. Cybersecurity & Post-Quantum
-  {
-    id: 7,
-    role: 'Cybersecurity & Post-Quantum',
-    topic: 'Web Security & Cryptography Basics',
-    difficulty: 'Junior',
-    question:
-      'Phân biệt mã hóa đối xứng (Symmetric) và bất đối xứng (Asymmetric). Tấn công SQL Injection diễn ra như thế nào và cách phòng chống hiệu quả nhất?',
-    key_points_expected: [
-      'Đối xứng dùng chung 1 khóa bí mật (AES), bất đối xứng dùng cặp khóa Public/Private (RSA)',
-      'SQL Injection xảy ra khi dữ liệu người dùng được nối chuỗi trực tiếp vào câu lệnh SQL',
-      'Phòng chống triệt để bằng Parameterized Queries (Prepared Statements) hoặc dùng ORM',
-    ],
-  },
-  {
-    id: 8,
-    role: 'Cybersecurity & Post-Quantum',
-    topic: 'Authentication & Zero Trust Architecture',
-    difficulty: 'Mid',
-    question:
-      'Giải thích luồng Authorization Code Flow kết hợp PKCE trong OAuth 2.0 / OIDC. Tại sao Access Token trong JWT nên có thời gian hết hạn ngắn kết hợp Refresh Token Rotation?',
-    key_points_expected: [
-      'PKCE (Proof Key for Code Exchange) bảo vệ SPA khỏi nguy cơ đánh chặn mã Authorization Code',
-      'Access Token thời hạn ngắn (15-30 phút) giảm thiểu thiệt hại nếu token bị rò rỉ',
-      'Refresh Token Rotation cấp Refresh Token mới sau mỗi lần đổi, phát hiện và vô hiệu hóa replay attack',
-    ],
-  },
-  {
-    id: 9,
-    role: 'Cybersecurity & Post-Quantum',
-    topic: 'Post-Quantum Cryptography & ML-KEM',
-    difficulty: 'Senior',
-    question:
-      'Tại sao thuật toán Shor có thể bẻ gãy RSA và ECC, trong khi bài toán Lattice-based cryptography (như Kyber / Dilithium) lại có khả năng kháng lượng tử?',
-    key_points_expected: [
-      'Shor giải bài toán logarit rời rạc và phân tích thừa số nguyên trong thời gian đa thức',
-      'Lattice-based cryptography dựa trên bài toán tìm vector ngắn nhất (SVP/LWE) NP-hard',
-      'Hiện chưa có thuật toán lượng tử nào giải nhanh bài toán mạng tinh thể nhiều chiều',
-    ],
-  },
-
-  // 4. Frontend Architect & WebXR
-  {
-    id: 10,
-    role: 'Frontend Architect & WebXR',
-    topic: 'React Fundamentals & Virtual DOM',
-    difficulty: 'Junior',
-    question:
-      'Hãy giải thích sự khác biệt giữa Real DOM và Virtual DOM trong React? Khi nào và tại sao cần sử dụng thuộc tính key khi render một danh sách phần tử?',
-    key_points_expected: [
-      'Virtual DOM là bản sao đại diện nhẹ trong bộ nhớ (in-memory representation) của UI',
-      'Thuật toán Diffing (Reconciliation) giúp React chỉ cập nhật những node DOM thực sự thay đổi',
-      'Thuộc tính key duy nhất giúp React định danh chính xác phần tử nào bị thêm, sửa, xóa',
-    ],
-  },
-  {
-    id: 11,
-    role: 'Frontend Architect & WebXR',
-    topic: 'State Management & Performance Hooks',
-    difficulty: 'Mid',
-    question:
-      'Khi xử lý form tìm kiếm realtime gọi API và quản lý state, làm thế nào để áp dụng kỹ thuật Debounce và useCallback/useMemo nhằm tránh gọi API dồn dập và re-render thừa?',
-    key_points_expected: [
-      'Debounce trì hoãn gửi request API cho đến khi người dùng ngừng gõ sau một khoảng thời gian (300ms)',
-      'useCallback giữ nguyên tham chiếu hàm tránh re-render component con không cần thiết',
-      'Sử dụng AbortController để hủy bỏ request cũ khi có query mới được nhập',
-    ],
-  },
-  {
-    id: 12,
-    role: 'Frontend Architect & WebXR',
-    topic: 'Realtime Streaming & Web Performance',
-    difficulty: 'Senior',
-    question:
-      'Khi xây dựng giao diện AI Chatbot & Audio Visualizer thời gian thực với SSE (Server-Sent Events), làm sao để chống giật khung hình 60fps và không rò rỉ bộ nhớ (Memory Leak)?',
-    key_points_expected: [
-      'Sử dụng requestAnimationFrame và throttle render buffer theo chu kỳ màn hình',
-      'Dọn dẹp AudioContext, EventSource khi unmount component trong useEffect cleanup',
-      'Tránh re-render toàn bộ cây component bằng Virtual DOM memoization và tách state riêng',
-    ],
-  },
-];
+// Dữ liệu câu hỏi Giai đoạn 1 & 2 được nạp tự động từ mockInterviewData.js (36 câu hỏi chuẩn cho 12 ngành nghề)
 
 // GIAI ĐOẠN 3: BÀI TEST LIVE CODING THEO ROLE & LEVEL
 const STAGE3_CODING_CHALLENGES = {
@@ -994,7 +727,7 @@ export default function MockInterviewPage() {
     (isCodingTrack
       ? STAGE3_CODING_CHALLENGES[selectedTrack.role]?.[difficulty] ||
       STAGE3_CODING_CHALLENGES['Frontend Architect & WebXR']['Senior']
-      : buildFallbackStage3Challenge(selectedTrack, difficulty));
+      : STAGE3_CASE_STUDIES[selectedTrack.role]?.[difficulty] || buildFallbackStage3Challenge(selectedTrack, difficulty));
 
   // Stage 4 suggested questions (theo bộ AI tạo hoặc gợi ý phù hợp ngành)
   const activeStage4Questions =
@@ -1213,10 +946,15 @@ export default function MockInterviewPage() {
       await handleGenerateAIQuestion(selectedTrack.role, selectedTrack.topic, newLevel);
     }
 
+    const isCoding = Boolean(
+      customRolePacks[selectedTrack.id] ? customRolePacks[selectedTrack.id].is_coding : selectedTrack.isCoding
+    );
     addToast({
       type: 'info',
       title: `Cấp độ ${newLevel} (Realtime)`,
-      message: `Đã cập nhật câu hỏi & bài code [${newLevel}] cho vị trí ${selectedTrack.role}`,
+      message: isCoding
+        ? `Đã cập nhật câu hỏi & bài Live Coding [${newLevel}] cho vị trí ${selectedTrack.role}`
+        : `Đã cập nhật câu hỏi & bài Case Study thực tế [${newLevel}] cho vị trí ${selectedTrack.role}`,
       duration: 3000,
     });
   };
@@ -2156,27 +1894,41 @@ export default function MockInterviewPage() {
           ========================================================================= */}
       <div className="space-y-2.5 sm:space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 sm:gap-2">
-            <Briefcase className="w-4 h-4 text-[#0056D2]" />
-            <span>Chọn Vị Trí Ứng Tuyển Đa Ngành &amp; Cấp Độ Năng Lực</span>
-          </h3>
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5 sm:gap-2">
+              <Briefcase className="w-4 h-4 text-[#0056D2]" />
+              <span>Chọn Vị Trí Ứng Tuyển Đa Ngành &amp; Cấp Độ Năng Lực</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
+              <span>Chuẩn hóa năng lực cho mọi ngành nghề (Kinh tế, Y tế, Marketing, Nhân sự, IT...).</span>
+            </p>
+          </div>
 
           {/* REAL-TIME DIFFICULTY SWITCHER */}
-          <div className="flex items-center gap-1 text-xs bg-slate-100 dark:bg-slate-800/70 p-0.5 sm:p-1 rounded-xl border border-slate-200 dark:border-slate-700">
-            <span className="text-slate-500 dark:text-slate-400 font-bold px-1.5 sm:px-2 text-[11px] sm:text-xs">Cấp độ:</span>
-            {['Junior', 'Mid', 'Senior'].map((lvl) => (
-              <button
-                key={lvl}
-                onClick={() => handleSelectDifficulty(lvl)}
-                className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 sm:gap-1.5 ${difficulty === lvl
-                    ? 'bg-[#0056D2] text-white shadow-md ring-2 ring-blue-400/40'
-                    : 'bg-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+          <div className="flex items-center gap-1 text-xs bg-slate-100 dark:bg-slate-800/70 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            <span className="text-slate-500 dark:text-slate-400 font-bold px-1.5 text-[11px] sm:text-xs">Cấp độ:</span>
+            {LEVEL_METADATA.map((meta) => {
+              const lvl = meta.key;
+              const displayLabel = isCodingTrack ? meta.itLabel : `${meta.nonItLabel} (${lvl})`;
+              return (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => handleSelectDifficulty(lvl)}
+                  title={`${meta.title} (${meta.experience}) - ${meta.description}`}
+                  className={`px-2 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
+                    difficulty === lvl
+                      ? 'bg-[#0056D2] text-white shadow-md ring-2 ring-blue-400/40'
+                      : 'bg-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
-              >
-                {difficulty === lvl && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>}
-                <span>{lvl}</span>
-              </button>
-            ))}
+                >
+                  {difficulty === lvl && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>}
+                  <span>{displayLabel}</span>
+                  <span className="text-[10px] opacity-75 font-normal hidden lg:inline">• {meta.experience}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -2625,7 +2377,7 @@ export default function MockInterviewPage() {
                       : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-800'
                   }`}>
                     {evaluationResult.overall_score >= 85
-                      ? '🟢 Đạt Chuẩn Senior (Strong Hire)'
+                      ? `🟢 Đạt Chuẩn ${difficulty || 'Senior'} (Strong Hire)`
                       : evaluationResult.overall_score >= 70
                       ? '🔵 Đạt Yêu Cầu (Hire)'
                       : evaluationResult.overall_score >= 50
@@ -2724,7 +2476,7 @@ export default function MockInterviewPage() {
                         Phán Quyết: Chưa Đạt Tiêu Chuẩn Phỏng Vấn ({evaluationResult.overall_score}/100)
                       </h4>
                       <p className="text-[11px] text-rose-700 dark:text-rose-300 leading-relaxed">
-                        Hội đồng tuyển dụng đánh giá câu trả lời chưa có đủ nội dung chuyên môn hoặc còn nhiều lỗ hổng. Hãy đọc kỹ nhận xét và xem câu trả lời mẫu của Senior bên dưới để rèn luyện lại.
+                        Hội đồng tuyển dụng đánh giá câu trả lời chưa có đủ nội dung chuyên môn hoặc còn nhiều lỗ hổng. Hãy đọc kỹ nhận xét và xem câu trả lời mẫu cấp độ ${difficulty || 'Senior'} bên dưới để rèn luyện lại.
                       </p>
                     </div>
                   </div>
@@ -2769,7 +2521,7 @@ export default function MockInterviewPage() {
                   <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 space-y-2">
                     <div className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
                       <Wand2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                      <span>Gợi Ý Câu Trả Lời Chuẩn Mực Cấp Độ Senior:</span>
+                      <span>Gợi Ý Câu Trả Lời Chuẩn Mực Cấp Độ {difficulty || 'Senior'} ({isCodingTrack ? 'Senior Specialist' : 'Chuyên Viên Cao Cấp / Quản Lý'}):</span>
                     </div>
                     <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed bg-white/80 dark:bg-slate-900/80 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/60 font-mono">
                       {evaluationResult.model_answer}
