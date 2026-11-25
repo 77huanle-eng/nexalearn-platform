@@ -433,11 +433,12 @@ export const thesisApi = {
     const res = await axiosClient.post('/thesis/outline', { topic, field });
     return res.data;
   },
-  writeChapter: async (topic, chapter_title, user_notes = '') => {
+  writeChapter: async (topic, chapter_title, user_notes = '', papers = []) => {
     const res = await axiosClient.post('/thesis/write-chapter', {
       topic,
       chapter_title,
       user_notes,
+      papers,
     });
     return res.data;
   },

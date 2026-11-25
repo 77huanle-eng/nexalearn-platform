@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Search,
   ExternalLink,
+  Loader2,
 } from 'lucide-react';
 
 export default function ThesisGeneratorPage() {
@@ -32,9 +33,25 @@ export default function ThesisGeneratorPage() {
   const [selectedChapter, setSelectedChapter] = useState('');
   const [userNotes, setUserNotes] = useState('');
   const [isWritingChapter, setIsWritingChapter] = useState(false);
+  const [writeSeconds, setWriteSeconds] = useState(0);
   const [writeError, setWriteError] = useState(null);
   const [chapterContent, setChapterContent] = useState('');
   const [isExporting, setIsExporting] = useState(false);
+
+  useEffect(() => {
+    let interval = null;
+    if (isWritingChapter) {
+      setWriteSeconds(0);
+      interval = setInterval(() => {
+        setWriteSeconds((s) => s + 1);
+      }, 1000);
+    } else {
+      setWriteSeconds(0);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isWritingChapter]);
 
   useEffect(() => {
     fetchInitialPapers();
@@ -117,7 +134,8 @@ export default function ThesisGeneratorPage() {
     setWriteError(null);
 
     try {
-      const res = await thesisApi.writeChapter(topic.trim(), chapterTarget, userNotes);
+      const activePapers = Array.isArray(papers) ? papers.slice(0, 5) : [];
+      const res = await thesisApi.writeChapter(topic.trim(), chapterTarget, userNotes, activePapers);
       if (!res?.content) {
         throw new Error('Máy chủ AI không trả về nội dung chương.');
       }
@@ -279,12 +297,42 @@ export default function ThesisGeneratorPage() {
               <button
                 onClick={handleWriteChapter}
                 disabled={isWritingChapter}
-                className="px-4 py-2 rounded-lg bg-[#0056D2] hover:bg-[#00419e] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-[#0056D2] hover:bg-[#00419e] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{isWritingChapter ? 'AI Đang Soạn Thảo...' : 'AI Viết Chương Này'}</span>
+                {isWritingChapter ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
+                )}
+                <span>{isWritingChapter ? `AI Đang Soạn Thảo (${writeSeconds}s)...` : 'AI Viết Chương Này'}</span>
               </button>
             </div>
+
+            {isWritingChapter && (
+              <div className="p-3.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#0056D2] dark:text-blue-300">
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>
+                      {writeSeconds < 3
+                        ? '🔍 Đang kết nối trích dẫn học thuật IEEE / arXiv...'
+                        : writeSeconds < 8
+                          ? '✍️ AI Professor đang lập luận & biên soạn nội dung chuyên sâu...'
+                          : '📊 Đang hoàn tất cấu trúc Markdown, bảng số liệu & tài liệu tham khảo...'}
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold text-[11px] bg-white dark:bg-slate-900 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-800">
+                    {writeSeconds}s
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-blue-100 dark:bg-blue-900/50 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min(95, Math.max(15, writeSeconds * 12))}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             {writeError && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
@@ -310,7 +358,11 @@ export default function ThesisGeneratorPage() {
               rows={12}
               value={chapterContent}
               onChange={(e) => setChapterContent(e.target.value)}
-              placeholder="Chọn một chương từ dàn ý và nhấn 'AI Viết Chương Này', hoặc tự soạn thảo nội dung học thuật tại đây..."
+              placeholder={
+                isWritingChapter
+                  ? `⏳ AI Professor đang biên soạn nội dung học thuật cho [${selectedChapter || 'Chương 1'}]... Vui lòng đợi trong giây lát.`
+                  : "Chọn một chương từ dàn ý và nhấn 'AI Viết Chương Này', hoặc tự soạn thảo nội dung học thuật tại đây..."
+              }
               className="w-full p-4 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#0056D2]"
             />
           </div>

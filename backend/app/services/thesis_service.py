@@ -19,6 +19,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.services.llm_service import LLMService
 from app.services.n8n_ai_bridge import trigger_n8n_claude
 
@@ -162,16 +163,26 @@ def _render_markdown_to_docx(doc: Document, md_text: str, base_heading_level: in
         i += 1
 
 
+_PAPERS_CACHE: Dict[str, Tuple[float, List[Dict[str, Any]]]] = {}
+
+
 class ThesisCoPilotService:
     @classmethod
     def _fetch_semantic_scholar_papers(cls, query: str, limit: int = 5) -> List[Dict[str, Any]]:
-        """Gọi trực tiếp Semantic Scholar Graph API (fallback arXiv API nếu rate-limit)."""
+        """Gọi trực tiếp Semantic Scholar Graph API (fallback arXiv API nếu rate-limit) có TTL cache và timeout ngắn."""
         papers: List[Dict[str, Any]] = []
         clean_q = (query or "AI Agent LangGraph").strip()
+        cache_key = clean_q.lower()
 
-        # 1. Semantic Scholar Graph API
+        now = time.time()
+        if cache_key in _PAPERS_CACHE:
+            ts, cached_rows = _PAPERS_CACHE[cache_key]
+            if now - ts < 1800:
+                return cached_rows[:limit]
+
+        # 1. Semantic Scholar Graph API (timeout 3.0s để không gây nghẽn UI)
         try:
-            with httpx.Client(timeout=12.0) as client:
+            with httpx.Client(timeout=3.0) as client:
                 resp = client.get(
                     SEMANTIC_SCHOLAR_SEARCH_URL,
                     params={
@@ -203,13 +214,14 @@ class ThesisCoPilotService:
                             "venue": p.get("venue") or "Semantic Scholar",
                         })
                     if papers:
+                        _PAPERS_CACHE[cache_key] = (now, papers)
                         return papers[:limit]
         except Exception as exc:
-            logger.warning(f"[ThesisCoPilot] Semantic Scholar API call failed: {exc}")
+            logger.info(f"[ThesisCoPilot] Semantic Scholar API quick check ({exc}); trying arXiv fallback...")
 
-        # 2. Fallback arXiv Atom API (vẫn là bài báo thực tế)
+        # 2. Fallback arXiv Atom API (timeout 3.0s)
         try:
-            with httpx.Client(timeout=12.0) as client:
+            with httpx.Client(timeout=3.0) as client:
                 arxiv_resp = client.get(
                     ARXIV_SEARCH_URL,
                     params={"search_query": f"all:{clean_q}", "max_results": limit},
@@ -239,9 +251,10 @@ class ThesisCoPilotService:
                                 "venue": "arXiv",
                             })
                     if papers:
+                        _PAPERS_CACHE[cache_key] = (now, papers)
                         return papers[:limit]
         except Exception as exc:
-            logger.warning(f"[ThesisCoPilot] arXiv API fallback failed: {exc}")
+            logger.info(f"[ThesisCoPilot] arXiv API fallback skipped: {exc}")
 
         return []
 
@@ -432,40 +445,45 @@ class ThesisCoPilotService:
         topic: str,
         chapter_title: str,
         user_notes: str = "",
+        papers: Optional[List[Dict[str, Any]]] = None,
         user_id: Optional[int] = None,
         db: Optional[Session] = None,
     ) -> str:
-        """Viết chi tiết một chương học thuật có trích dẫn bài báo thật qua n8n hoặc Claude Sonnet."""
-        # 1. Thử n8n `thesis_research`
-        n8n_res = trigger_n8n_claude(
-            "thesis_research",
-            {
-                "topic": topic,
-                "chapter_title": chapter_title,
-                "user_notes": user_notes,
-                "task": "write_chapter",
-            },
-            user_id=user_id,
-            db=db,
-        )
-        if n8n_res.get("success") and not n8n_res.get("fallback_needed"):
-            data = n8n_res.get("data")
-            if isinstance(data, dict):
-                chapter_md = data.get("chapter_markdown") or data.get("content") or ""
-                refs = data.get("references") or []
-                if chapter_md:
-                    if refs and "Tài liệu tham khảo" not in chapter_md and "References" not in chapter_md:
-                        chapter_md += "\n\n### Tài liệu tham khảo\n" + "\n".join(f"- {r}" for r in refs)
-                    return chapter_md
+        """Viết chi tiết một chương học thuật có trích dẫn bài báo thật với tốc độ siêu tốc."""
+        # 1. Thử n8n `thesis_research` nếu n8n được bật
+        if getattr(settings, "USE_N8N", False):
+            n8n_res = trigger_n8n_claude(
+                "thesis_research",
+                {
+                    "topic": topic,
+                    "chapter_title": chapter_title,
+                    "user_notes": user_notes,
+                    "task": "write_chapter",
+                },
+                user_id=user_id,
+                db=db,
+            )
+            if n8n_res.get("success") and not n8n_res.get("fallback_needed"):
+                data = n8n_res.get("data")
+                if isinstance(data, dict):
+                    chapter_md = data.get("chapter_markdown") or data.get("content") or ""
+                    refs = data.get("references") or []
+                    if chapter_md:
+                        if refs and "Tài liệu tham khảo" not in chapter_md and "References" not in chapter_md:
+                            chapter_md += "\n\n### Tài liệu tham khảo\n" + "\n".join(f"- {r}" for r in refs)
+                        return chapter_md
 
-        # 2. Fallback Semantic Scholar + LLMService(tier="reasoning")
-        papers = cls._fetch_semantic_scholar_papers(topic, limit=5)
+        # 2. Chuẩn bị ngữ cảnh bài báo học thuật (ưu tiên danh sách đã truyền từ client/cache)
+        if not papers:
+            papers = cls._fetch_semantic_scholar_papers(topic, limit=5)
+
         papers_context = "\n".join(
-            f"- [{(p['authors'][0] if p['authors'] else 'Author')}, {p['year']}] {p['title']} ({p['url']}): {p['abstract'][:280]}"
-            for p in papers
+            f"- [{(p['authors'][0] if p.get('authors') else 'Author')}, {p.get('year', 2024)}] {p.get('title', 'Academic Paper')} ({p.get('url', '')}): {str(p.get('abstract', ''))[:280]}"
+            for p in (papers or [])
+            if isinstance(p, dict) and p.get("title")
         )
 
-        llm = LLMService(tier="reasoning")
+        llm = LLMService(tier="fast")
         prompt = (
             f"Đề tài khóa luận: {topic}\n"
             f"Chương cần viết: {chapter_title}\n"
@@ -477,9 +495,11 @@ class ThesisCoPilotService:
         reply = llm.generate_content(
             prompt=prompt,
             system_instruction="Bạn là Giáo sư hướng dẫn nghiên cứu khoa học cấp cao chuẩn IEEE/HUTECH.",
-            tier="reasoning",
+            tier="fast",
             db=db,
-            max_tokens=3072,
+            user_id=user_id,
+            feature="thesis_write_chapter",
+            max_tokens=2200,
             temperature=0.3,
         )
         if not reply or not reply.strip():

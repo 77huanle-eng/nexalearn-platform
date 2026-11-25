@@ -4,7 +4,7 @@ Trợ lý AI hướng dẫn viết đề cương và bài báo khóa luận tố
 Kết nối n8n `thesis_research` -> Semantic Scholar API + Claude Sonnet (`tier="reasoning"`),
 và xuất tài liệu Word `.docx` đa chương thực thụ bằng `python-docx`.
 """
-from typing import Optional
+from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -26,6 +26,7 @@ class ChapterWriteRequest(BaseModel):
     topic: str
     chapter_title: str
     user_notes: Optional[str] = ""
+    papers: Optional[List[Dict[str, Any]]] = None
 
 
 @router.get("/papers")
@@ -70,6 +71,7 @@ def write_chapter(
         topic=req.topic,
         chapter_title=req.chapter_title,
         user_notes=req.user_notes or "",
+        papers=req.papers,
         user_id=current_user.id,
         db=db,
     )
