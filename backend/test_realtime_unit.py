@@ -159,18 +159,27 @@ class TestRealtimeCore(unittest.TestCase):
         mock_module.course_id = 5
 
         # Query mock setup
-        def query_side_effect(model):
+        def query_side_effect(model, *args, **kwargs):
             q = MagicMock()
-            if model == Lesson:
+            is_lesson = (model is Lesson) or (getattr(model, "class_", None) is Lesson)
+            is_module = (model is CourseModule) or (getattr(model, "class_", None) is CourseModule)
+            is_enrollment = (model is Enrollment) or (getattr(model, "class_", None) is Enrollment)
+            is_video = (model is VideoProgress) or (getattr(model, "class_", None) is VideoProgress)
+
+            if is_lesson:
                 q.filter.return_value.first.return_value = mock_lesson
-            elif model == CourseModule:
+                q.filter.return_value.all.return_value = [(55,)]
+            elif is_module:
                 q.filter.return_value.first.return_value = mock_module
-            elif model == Enrollment:
+                q.filter.return_value.all.return_value = [mock_module]
+            elif is_enrollment:
                 q.filter.return_value.first.return_value = MagicMock()
-            elif model == VideoProgress:
+            elif is_video:
                 q.filter.return_value.first.return_value = None
+                q.filter.return_value.all.return_value = []
             else:
                 q.filter.return_value.first.return_value = None
+                q.filter.return_value.all.return_value = []
             return q
 
         mock_db.query.side_effect = query_side_effect
