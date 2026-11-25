@@ -184,16 +184,29 @@ export default function QuizPage() {
         const cleanQuiz = {
           ...data,
           title: repairVietnameseText(data.title || `Bài kiểm tra #${id}`),
-          questions: data.questions.map((q) => ({
-            ...q,
-            question_text: repairVietnameseText(q.question_text || q.question || q.title || ''),
-            options: (q.options || []).map((opt) =>
-              typeof opt === 'object' && opt !== null
-                ? repairVietnameseText(opt.text || opt.title || '')
-                : repairVietnameseText(String(opt))
-            ),
-            explanation: q.explanation ? repairVietnameseText(q.explanation) : undefined,
-          })),
+          questions: data.questions.map((q) => {
+            let parsedOpts = q.options;
+            if (typeof parsedOpts === 'string') {
+              try {
+                parsedOpts = JSON.parse(parsedOpts);
+              } catch {
+                parsedOpts = [];
+              }
+            }
+            if (!Array.isArray(parsedOpts)) {
+              parsedOpts = [];
+            }
+            return {
+              ...q,
+              question_text: repairVietnameseText(q.question_text || q.question || q.title || ''),
+              options: parsedOpts.map((opt) =>
+                typeof opt === 'object' && opt !== null
+                  ? repairVietnameseText(opt.text || opt.title || '')
+                  : repairVietnameseText(String(opt))
+              ),
+              explanation: q.explanation ? repairVietnameseText(q.explanation) : undefined,
+            };
+          }),
         };
         setQuiz(cleanQuiz);
         setTimeLeft((cleanQuiz.time_limit_minutes || 20) * 60);

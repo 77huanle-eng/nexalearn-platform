@@ -128,11 +128,20 @@ def get_quiz_detail(
 
     question_list = []
     for q in questions:
+        raw_options = q.options
+        if isinstance(raw_options, str):
+            try:
+                raw_options = json.loads(raw_options)
+            except Exception:
+                raw_options = []
+        if not isinstance(raw_options, list):
+            raw_options = []
+
         item = {
             "id": q.id,
             "question": q.question_text,
             "question_text": q.question_text,
-            "options": q.options,
+            "options": raw_options,
         }
         if is_staff:
             item["correct_option_index"] = q.correct_option_index

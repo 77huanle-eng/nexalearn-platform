@@ -15,13 +15,14 @@ import random
 import secrets
 import time
 import uuid
+import re
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import RedirectResponse
 from PIL import Image, ImageOps
-from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError, field_validator
 import pyotp
 from sqlalchemy import desc, func, text
 from sqlalchemy.orm import Session
@@ -114,9 +115,17 @@ def _process_avatar_image(contents: bytes) -> str:
 
 
 class RegisterRequest(BaseModel):
-    email: EmailStr
+    email: str = Field(..., description="Email học viên")
     password: str = Field(..., min_length=6, description="Mật khẩu tối thiểu 6 ký tự")
     full_name: str = Field(..., min_length=2, description="Họ và tên")
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_format(cls, v: str) -> str:
+        v = (v or "").strip().lower()
+        if not re.match(r"^[\w\.\+\-]+@[a-zA-Z0-9\-]+(\.[a-zA-Z0-9\-]+)+$", v):
+            raise ValueError("Vui lòng nhập địa chỉ email hợp lệ (ví dụ: student@nexalearn.dev hoặc email trường học).")
+        return v
 
 
 class TokenResponse(BaseModel):
