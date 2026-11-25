@@ -106,6 +106,21 @@ export default function LearningWorkspace() {
     nextLessonRef.current = nextLesson;
   }, [nextLesson]);
 
+  const durationRef = useRef(duration);
+  useEffect(() => { durationRef.current = duration; }, [duration]);
+
+  const progressLoggedRef = useRef(progressLogged);
+  useEffect(() => { progressLoggedRef.current = progressLogged; }, [progressLogged]);
+
+  const lessonIdRef = useRef(lessonId);
+  useEffect(() => {
+    lessonIdRef.current = lessonId;
+    setProgressLogged(false);
+    progressLoggedRef.current = false;
+  }, [lessonId]);
+
+  const lastSavedTimeRef = useRef(0);
+
   // ==================== LIVE WATCH PARTY / STUDY ROOM STATE ====================
   const [isWatchPartyOpen, setIsWatchPartyOpen] = useState(false);
   const [watchRooms, setWatchRooms] = useState([]);
@@ -838,10 +853,11 @@ export default function LearningWorkspace() {
 
   // ==================== UNIFIED PROGRESS & REAL-TIME COMPLETION ENGINE ====================
   const handleLessonCompleted = async (finalSeconds = null, showToast = true) => {
-    if (progressLogged) return;
+    if (progressLoggedRef.current) return;
+    progressLoggedRef.current = true;
     setProgressLogged(true);
 
-    const targetSec = Math.round(finalSeconds || currentTime || duration || 600);
+    const targetSec = Math.round(finalSeconds || currentTime || durationRef.current || duration || 600);
     try {
       const res = await videoApi.updateProgress(lessonId, targetSec, 100);
 
@@ -897,10 +913,11 @@ export default function LearningWorkspace() {
 
   const handleManualCompleteLesson = async () => {
     setCompletingLesson(true);
+    progressLoggedRef.current = true;
+    setProgressLogged(true);
     try {
-      const targetSec = Math.round(duration || currentTime || 600);
+      const targetSec = Math.round(durationRef.current || duration || currentTime || 600);
       const res = await videoApi.updateProgress(lessonId, targetSec, 100);
-      setProgressLogged(true);
 
       const rawProg = res?.course_progress;
       const parsedProg = (typeof rawProg === 'object' && rawProg !== null)
@@ -937,14 +954,24 @@ export default function LearningWorkspace() {
   const handleTimeUpdate = () => {
     if (!videoRef.current) return;
     const current = videoRef.current.currentTime;
-    const dur = videoRef.current.duration || 600;
+    const dur = videoRef.current.duration || durationRef.current || 600;
     setCurrentTime(current);
-    setDuration(dur);
+    if (dur > 0 && dur !== duration) {
+      durationRef.current = dur;
+      setDuration(dur);
+    }
     syncTranscriptToTime(current);
 
     // Auto mark completion at >= 90% duration
-    if (dur > 0 && current / dur >= 0.9 && !progressLogged) {
+    if (dur > 0 && current / dur >= 0.9 && !progressLoggedRef.current) {
       handleLessonCompleted(current, true);
+    }
+
+    // Periodic progress persistence every 10s
+    if (Math.abs(current - lastSavedTimeRef.current) >= 10 && lessonIdRef.current) {
+      lastSavedTimeRef.current = current;
+      const pct = dur > 0 ? Math.min(100, Math.round((current / dur) * 100)) : 0;
+      videoApi.updateProgress(lessonIdRef.current, Math.round(current), pct).catch(() => {});
     }
   };
 
@@ -976,8 +1003,13 @@ export default function LearningWorkspace() {
             ytPlayerRef.current = new window.YT.Player(youtubeIframeRef.current, {
               events: {
                 onReady: (ev) => {
-                  const d = ev.target.getDuration();
-                  if (d > 0) setDuration(d);
+                  try {
+                    const d = ev.target.getDuration();
+                    if (d > 0) {
+                      durationRef.current = d;
+                      setDuration(d);
+                    }
+                  } catch {}
                 },
                 onStateChange: (ev) => {
                   // 1: PLAYING, 2: PAUSED, 0: ENDED
@@ -985,7 +1017,7 @@ export default function LearningWorkspace() {
                   else if (ev.data === 2) setIsPlaying(false);
                   else if (ev.data === 0) {
                     setIsPlaying(false);
-                    handleLessonCompleted(duration || 600, true);
+                    handleLessonCompleted(durationRef.current || 600, true);
                   }
                 },
               },
@@ -1007,15 +1039,22 @@ export default function LearningWorkspace() {
       if (ytPlayerRef.current && typeof ytPlayerRef.current.getCurrentTime === 'function') {
         try {
           const cur = ytPlayerRef.current.getCurrentTime();
-          const dur = ytPlayerRef.current.getDuration() || duration;
+          const dur = ytPlayerRef.current.getDuration() || durationRef.current;
           if (typeof cur === 'number' && cur >= 0) {
             setCurrentTime(cur);
             syncTranscriptToTime(cur);
-            if (dur > 0 && cur / dur >= 0.9 && !progressLogged) {
+            if (dur > 0 && cur / dur >= 0.9 && !progressLoggedRef.current) {
               handleLessonCompleted(cur, true);
             }
+            // Periodic progress persistence every 10s
+            if (Math.abs(cur - lastSavedTimeRef.current) >= 10 && lessonIdRef.current) {
+              lastSavedTimeRef.current = cur;
+              const pct = dur > 0 ? Math.min(100, Math.round((cur / dur) * 100)) : 0;
+              videoApi.updateProgress(lessonIdRef.current, Math.round(cur), pct).catch(() => {});
+            }
           }
-          if (typeof dur === 'number' && dur > 0 && dur !== duration) {
+          if (typeof dur === 'number' && dur > 0 && dur !== durationRef.current) {
+            durationRef.current = dur;
             setDuration(dur);
           }
         } catch {}
@@ -1040,13 +1079,20 @@ export default function LearningWorkspace() {
             setCurrentTime(cur);
             syncTranscriptToTime(cur);
 
-            const dur = data.info.duration || duration || 600;
-            if (dur > 0 && cur / dur >= 0.9 && !progressLogged) {
+            const dur = data.info.duration || durationRef.current || 600;
+            if (dur > 0 && cur / dur >= 0.9 && !progressLoggedRef.current) {
               handleLessonCompleted(cur, true);
+            }
+            // Periodic progress persistence every 10s
+            if (Math.abs(cur - lastSavedTimeRef.current) >= 10 && lessonIdRef.current) {
+              lastSavedTimeRef.current = cur;
+              const pct = dur > 0 ? Math.min(100, Math.round((cur / dur) * 100)) : 0;
+              videoApi.updateProgress(lessonIdRef.current, Math.round(cur), pct).catch(() => {});
             }
           }
 
           if (typeof data.info.duration === 'number' && data.info.duration > 0) {
+            durationRef.current = data.info.duration;
             setDuration(data.info.duration);
           }
 
@@ -1055,13 +1101,13 @@ export default function LearningWorkspace() {
             else if (data.info.playerState === 2) setIsPlaying(false);
             else if (data.info.playerState === 0) {
               setIsPlaying(false);
-              handleLessonCompleted(duration || 600, true);
+              handleLessonCompleted(durationRef.current || 600, true);
             }
           }
         } else if (data?.event === 'onStateChange') {
           if (data.info === 0 || data.data === 0) {
             setIsPlaying(false);
-            handleLessonCompleted(duration || 600, true);
+            handleLessonCompleted(durationRef.current || 600, true);
           }
         }
       } catch {}
@@ -1077,7 +1123,7 @@ export default function LearningWorkspace() {
         ytPlayerRef.current = null;
       }
     };
-  }, [isYouTubeVideo, youtubeEmbedSrc, progressLogged, duration, lessonId]);
+  }, [isYouTubeVideo, youtubeEmbedSrc, lessonId]);
 
   // Auto-scroll active transcript segment smoothly into view
   useEffect(() => {
@@ -2082,10 +2128,21 @@ export default function LearningWorkspace() {
                 </button>
               )}
 
-              <div className="w-36 sm:w-44 text-right">
+              <div className="w-44 sm:w-52 text-right">
                 <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  <span className="truncate max-w-[120px] text-slate-500 text-[11px]">{courseTitle || 'Tiến độ khóa học'}</span>
-                  <span className="font-bold text-[#FF6A00] dark:text-orange-400">{courseProgress}%</span>
+                  <span className="truncate max-w-[120px] text-slate-500 text-[11px]" title={courseTitle || 'Tiến độ khóa học'}>
+                    {courseTitle || 'Tiến độ khóa học'}
+                  </span>
+                  <div className="flex items-center gap-1 font-bold">
+                    {duration > 0 && (
+                      <span className="text-[10px] text-slate-400 font-medium" title="Tiến độ bài giảng hiện tại">
+                        {Math.min(100, Math.round((currentTime / duration) * 100))}% video •
+                      </span>
+                    )}
+                    <span className="text-[#FF6A00] dark:text-orange-400" title="Tiến độ toàn khóa học">
+                      {courseProgress}%
+                    </span>
+                  </div>
                 </div>
                 <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                   <div

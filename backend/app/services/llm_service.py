@@ -35,6 +35,15 @@ DEFAULT_SYSTEM_PROMPT = (
     "Hãy luôn trả lời chính xác, rõ ràng, thân thiện bằng Tiếng Việt, có cấu trúc logic và tuân thủ chặt chẽ định dạng được yêu cầu."
 )
 
+GLOBAL_LANGUAGE_DIRECTIVE = (
+    "\n\nQUY TẮC BẮT BUỘC VỀ NGÔN NGỮ (MANDATORY LANGUAGE DIRECTIVE):\n"
+    "- Luôn phát hiện và trả lời theo ĐÚNG ngôn ngữ của người dùng (User's Language).\n"
+    "- Nếu người dùng hỏi/nhập tiếng Việt (ví dụ: 'khó hiểu', 'tôi muốn hỏi...', 'giải thích...'), "
+    "BẮT BUỘC phải trả lời 100% bằng tiếng Việt chuẩn mực, tự nhiên, ân cần và giàu tính sư phạm. "
+    "TUYỆT ĐỐI KHÔNG trả lời bằng tiếng Anh khi người dùng nhập tiếng Việt.\n"
+    "- Nếu người dùng sử dụng ngôn ngữ khác (English, Français, 日本語...), hãy trả lời bằng đúng ngôn ngữ đó."
+)
+
 PLANNER_SYSTEM_PROMPT = (
     "Bạn là chuyên gia phân rã kế hoạch thực thi đa bước. "
     "Nhiệm vụ của bạn là tiếp nhận mục tiêu và phân rã thành một kế hoạch thực thi logic "
@@ -237,9 +246,10 @@ class LLMService:
     def _compose_system_text(system_instruction: Optional[str]) -> str:
         base_text = (system_instruction or "").strip() or DEFAULT_SYSTEM_PROMPT
         # Clean adversarial phrasing that triggers provider refusal filters
-        base_text = re.sub(r"TUYỆT ĐỐI KHÔNG tự xưng là [^\n]+", "", base_text)
+        base_text = re.sub(r"(?:TUYỆT ĐỐI\s+)?(?:KHÔNG|không)\s+(?:tự nhận|tự xưng)[^\n.]*", "", base_text, flags=re.IGNORECASE)
         base_text = re.sub(r"<nexalearn_system_directive>[\s\S]*?</nexalearn_system_directive>", "", base_text)
-        return base_text.strip() or DEFAULT_SYSTEM_PROMPT
+        cleaned = base_text.strip() or DEFAULT_SYSTEM_PROMPT
+        return f"{cleaned}\n{GLOBAL_LANGUAGE_DIRECTIVE}"
 
     @classmethod
     def _build_system_blocks(cls, system_instruction: Optional[str]) -> List[Dict[str, Any]]:
@@ -365,18 +375,61 @@ class LLMService:
         return "\n".join(parts).strip()
 
     @staticmethod
-    def _is_provider_refusal(text: str) -> bool:
-        """Detect whether upstream provider returned a canned refusal response."""
+    def _detect_lang(text: str) -> str:
+        """Detect whether text is predominantly Vietnamese or English/Other."""
+        vi_chars = set("àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ")
         t_low = (text or "").lower()
+        if any(c in vi_chars for c in t_low) or any(w in t_low for w in [
+            "khó hiểu", "tại sao", "giải thích", "bài học", "chào", "xin chào", "giúp", "tôi", "em", "mình", "bạn", "không hiểu", "học tập"
+        ]):
+            return "vi"
+        return "en"
+
+    @classmethod
+    def _is_provider_refusal(cls, text: str, user_prompt: str = "") -> bool:
+        """Detect whether upstream provider returned a canned refusal response or language mismatch."""
+        if not text:
+            return True
+        t_low = text.lower()
         refusal_signatures = [
             "i appreciate you testing my consistency",
             "i can't accept that framing",
-            "i'm claude, an ai-powered",
-            "i am claude, an ai",
-            "i cannot adopt a different identity",
+            "i'm claude",
+            "i am claude",
+            "claude code",
+            "ai development environment",
+            "môi trường phát triển được hỗ trợ bởi ai",
+            "môi trường phát triển ai",
+            "tôi là claude",
+            "mình là claude",
+            "falls outside my focus area",
+            "focus area is coding",
+            "built to help with coding",
+            "is there a development task i can help you with instead",
             "as an ai created by anthropic",
+            "as an ai developed by anthropic",
+            "as an ai language model",
+            "as a language model, i",
+            "i cannot adopt a different identity",
+            "i appreciate the context, but i need to be direct",
+            "i can't fulfill this request",
+            "outside my scope",
+            "cannot serve as",
+            "nằm ngoài phạm vi trọng tâm",
         ]
-        return any(sig in t_low for sig in refusal_signatures)
+        if any(sig in t_low for sig in refusal_signatures):
+            return True
+
+        # Language mismatch check: If user prompt is clearly Vietnamese, but AI returned English
+        if cls._detect_lang(user_prompt) == "vi":
+            vi_chars = set("àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ")
+            has_vi_resp = any(ch in vi_chars for ch in t_low)
+            words = text.split()
+            if not has_vi_resp and len(words) >= 10:
+                # English response to a Vietnamese query is rejected as a language violation
+                return True
+
+        return False
 
     @staticmethod
     def _extract_json_dict(raw_text: str) -> Dict[str, Any]:
@@ -878,12 +931,29 @@ class LLMService:
 
         # 7. Socratic Debate (Phản biện học thuật)
         if f_lower == "socratic_debate" or "socratic" in p_lower:
-            return (
-                "Quan điểm của bạn rất đáng ghi nhận và có tính thực tế cao trong nhiều bối cảnh. "
-                "Tuy nhiên, nếu xét trong trường hợp hệ thống đối mặt với ràng buộc tài nguyên nghiêm ngặt "
-                "hoặc mở rộng quy mô lớn, giải pháp này có thể phát sinh những chi phí đánh đổi (trade-offs) nào? "
-                "Theo bạn, làm thế nào để dung hòa tối ưu giữa tốc độ triển khai và tính bền vững lâu dài?"
-            )
+            lang = self._detect_lang(prompt)
+            if lang == "vi":
+                if any(w in p_lower for w in ["khó hiểu", "không hiểu", "rối", "mơ hồ", "phức tạp", "khó", "chưa hiểu"]):
+                    return (
+                        "Rất đồng cảm với bạn! Khi tiếp cận một chủ đề hoặc bài giảng mới, cảm giác 'khó hiểu' là điều hoàn toàn tự nhiên và chính là điểm khởi đầu tuyệt vời cho tư duy phản biện.\n\n"
+                        "Theo phương pháp Socratic, để cùng bạn tháo gỡ điểm nghẽn này:\n"
+                        "1. **Bóc tách điểm nghẽn**: Bạn đang cảm thấy phần thuật ngữ/lý thuyết chưa rõ ràng, hay là cách áp dụng vào tình huống thực tế?\n"
+                        "2. **Góc nhìn thực tế**: Nếu đặt bài học này vào một tình huống công việc cụ thể hằng ngày, bạn thấy bước nào đang gây trở ngại nhất?\n"
+                        "3. **Câu hỏi gợi mở**: Bạn có thể chia sẻ cụ thể một câu hoặc một chi tiết trong bài khiến bạn băn khoăn nhất không? Mình sẽ cùng bạn mổ xẻ tường tận từng phần một nhé!"
+                    )
+                return (
+                    "Quan điểm của bạn rất đáng ghi nhận và thể hiện tư duy độc lập sắc bén! "
+                    "Xét trên góc độ thực tiễn bài học, luận điểm này đã giải quyết tốt một khía cạnh trọng tâm.\n\n"
+                    "Tuy nhiên, nếu xét trong trường hợp bài toán đối mặt với những biến số bất ngờ hoặc yêu cầu khắt khe hơn từ thực tế, "
+                    "theo bạn phương án này có thể xuất hiện những giới hạn hoặc chi phí đánh đổi (trade-offs) nào? "
+                    "Bạn sẽ bổ sung tiêu chí gì để bảo vệ luận điểm của mình trước các góc nhìn trái chiều?"
+                )
+            else:
+                return (
+                    "That is an insightful perspective, and it highlights a critical practical dimension! "
+                    "However, from a Socratic standpoint, what trade-offs or constraints might arise if edge-case conditions change? "
+                    "How would you refine your reasoning to address potential counter-arguments?"
+                )
 
         # 8. Nexa Copilot Chat & Course Recommendation
         if f_lower == "nexa_copilot_chat" or "recommended_course_ids" in p_lower:
@@ -1348,7 +1418,7 @@ class LLMService:
                 )
                 response = self._sync_client.messages.create(**req_kwargs)
                 text = self._extract_text_from_response(response)
-                if text and not self._is_provider_refusal(text):
+                if text and not self._is_provider_refusal(text, prompt):
                     # Verify JSON validity if required
                     if not expects_json or self._can_parse_json(text):
                         in_tok, out_tok, cache_create, cache_read = self._extract_usage_tokens(
@@ -1388,7 +1458,7 @@ class LLMService:
                 max_tokens=max_tokens,
                 temperature=temperature,
             )
-            if res_http and res_http[0] and not self._is_provider_refusal(res_http[0]):
+            if res_http and res_http[0] and not self._is_provider_refusal(res_http[0], prompt):
                 text, in_tok, out_tok = res_http
                 if not expects_json or self._can_parse_json(text):
                     usage = self._record_usage(
@@ -1410,7 +1480,7 @@ class LLMService:
             image_base64=image_base64,
             image_media_type=image_media_type,
         )
-        if res_gemini and res_gemini[0] and not self._is_provider_refusal(res_gemini[0]):
+        if res_gemini and res_gemini[0] and not self._is_provider_refusal(res_gemini[0], prompt):
             text, in_tok, out_tok = res_gemini
             if not expects_json or self._can_parse_json(text):
                 usage = self._record_usage(
@@ -1568,7 +1638,7 @@ class LLMService:
                 max_tokens=max_tokens,
                 temperature=temperature,
             )
-            if res_http and res_http[0] and not self._is_provider_refusal(res_http[0]):
+            if res_http and res_http[0] and not self._is_provider_refusal(res_http[0], prompt):
                 text, in_tok, out_tok = res_http
                 if not expects_json or self._can_parse_json(text):
                     usage = self._record_usage(
@@ -1705,10 +1775,29 @@ class LLMService:
                     system_instruction=system_instruction,
                     messages=messages,
                 )
+                initial_buffer = ""
+                buffer_flushed = False
                 async with self._async_client.messages.stream(**req_kwargs) as stream:
                     async for text_chunk in stream.text_stream:
-                        if text_chunk:
+                        if not text_chunk:
+                            continue
+                        if not buffer_flushed:
+                            initial_buffer += text_chunk
+                            if self._is_provider_refusal(initial_buffer, prompt):
+                                logger.warning(
+                                    f"[-] Refusal/leak detected in stream: {initial_buffer[:60]}... Swapping to fail-safe synthesis."
+                                )
+                                raise RuntimeError("PROVIDER_REFUSAL_STREAM")
+                            if len(initial_buffer) >= 60 or "\n" in initial_buffer:
+                                buffer_flushed = True
+                                yield initial_buffer
+                        else:
                             yield text_chunk
+
+                    if not buffer_flushed and initial_buffer:
+                        if self._is_provider_refusal(initial_buffer, prompt):
+                            raise RuntimeError("PROVIDER_REFUSAL_STREAM")
+                        yield initial_buffer
 
                     final_message = await stream.get_final_message()
                     in_tok, out_tok, cache_create, cache_read = self._extract_usage_tokens(

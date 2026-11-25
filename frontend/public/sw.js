@@ -61,6 +61,13 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(async () => {
+        // Nếu là localhost và trình duyệt vẫn online (server reload/restart tạm thời), thử fetch lại
+        if ((self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') && navigator.onLine) {
+          try {
+            await new Promise((r) => setTimeout(r, 800));
+            return await fetch(request);
+          } catch {}
+        }
         const cached = await caches.match('/offline.html');
         return cached || new Response('Offline', { status: 503, statusText: 'Offline' });
       })

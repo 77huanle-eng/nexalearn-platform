@@ -83,9 +83,9 @@
             btn.innerText = 'Đang kiểm tra kết nối...';
             btn.disabled = true;
           }
-          fetch('/', { method: 'HEAD', cache: 'no-store' })
+          fetch('/favicon.png?t=' + Date.now(), { method: 'GET', cache: 'no-store' })
             .then(function() {
-              window.location.reload();
+              window.location.href = '/';
             })
             .catch(function() {
               setTimeout(function() {
@@ -93,14 +93,27 @@
                   btn.innerText = 'Thử kết nối lại';
                   btn.disabled = false;
                 }
-              }, 1200);
+              }, 1000);
             });
         }
         window.addEventListener('online', function() {
           var status = document.getElementById('status-msg');
           if (status) status.innerText = 'Đã có kết nối mạng! Đang tự động tải lại...';
-          setTimeout(function() { window.location.reload(); }, 800);
+          setTimeout(function() { window.location.href = '/'; }, 600);
         });
+        // Tự động kiểm tra kết nối mỗi 1.5 giây để tự reload ngay khi server / mạng online trở lại
+        var autoCheckTimer = setInterval(function() {
+          fetch('/favicon.png?t=' + Date.now(), { method: 'GET', cache: 'no-store' })
+            .then(function(res) {
+              if (res.ok) {
+                clearInterval(autoCheckTimer);
+                var status = document.getElementById('status-msg');
+                if (status) status.innerText = 'Đã kết nối thành công! Đang tải lại ứng dụng...';
+                setTimeout(function() { window.location.href = '/'; }, 500);
+              }
+            })
+            .catch(function() {});
+        }, 1500);
       </script>
     </div>
   </body>
