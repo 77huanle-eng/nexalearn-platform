@@ -452,12 +452,19 @@ export const useAppStore = create((set, get) => ({
       const enrolled = list.filter((c) => Boolean(c?.is_enrolled));
       const mapped = enrolled.map((c) => {
         const firstLessonId = c.first_lesson_id || c.modules?.[0]?.lessons?.[0]?.id || null;
+        const total = Number(c.total_lessons || c.totalLessons || c.modules?.flatMap((m) => m?.lessons || [])?.length || 1);
+        const prog = Number(c.progress || 0);
+        const completed = Number(c.completed_lessons || c.completedLessons || Math.round((prog / 100) * total));
         return {
           ...c,
           isRegistered: true,
           is_enrolled: true,
-          status: (c.progress || 0) >= 100 ? 'completed' : 'in_progress',
-          progress: Number(c.progress || 0),
+          total_lessons: total,
+          totalLessons: total,
+          completed_lessons: completed,
+          completedLessons: completed,
+          status: prog >= 100 ? 'completed' : 'in_progress',
+          progress: prog,
           nextLesson: {
             id: firstLessonId,
             title: c.next_lesson_title || 'Bài học tiếp theo',

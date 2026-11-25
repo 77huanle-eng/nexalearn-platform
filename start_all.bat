@@ -59,7 +59,7 @@ if not exist "C:\xampp\mysql\bin\mysqld.exe" (
     exit /b 0
 )
 echo     [*] Dang khoi dong MySQL daemon (XAMPP)...
-start "NexaLearn MySQL - Port 3306" /MIN "C:\xampp\mysql\bin\mysqld.exe" --defaults-file="C:\xampp\mysql\bin\my.ini" --standalone
+start "NexaLearn MySQL - Port 3306" /MIN cmd /c "cd /d C:\xampp && mysql\bin\mysqld.exe --defaults-file=mysql\bin\my.ini --standalone"
 call :wait_port 3306 15
 netstat -ano 2>NUL | findstr /R /C:":3306 .*LISTENING" >NUL
 if "%ERRORLEVEL%"=="0" (

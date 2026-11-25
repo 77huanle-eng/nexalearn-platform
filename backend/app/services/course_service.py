@@ -369,10 +369,16 @@ class CourseService:
                 .first()
             )
             if enrollment is None:
-                logger.warning(
-                    f"[CourseService] User #{user_id} is not actively enrolled in course #{course_id}. Aborting sync."
+                # Auto-enroll user when completing learning activities
+                enrollment = Enrollment(
+                    user_id=user_id,
+                    course_id=course_id,
+                    status="ACTIVE",
+                    progress_percent=0.0,
+                    enrolled_at=datetime.utcnow(),
                 )
-                return None
+                db.add(enrollment)
+                db.flush()
 
             progress = CourseService.calculate_course_progress(db, user_id, course_id)
             enrollment.progress_percent = float(progress["progress_percent"])

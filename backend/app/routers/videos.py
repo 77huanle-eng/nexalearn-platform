@@ -249,11 +249,22 @@ def update_lesson_progress(
             },
         )
 
+    course_prog_val = None
+    if sync_res and sync_res.get("progress"):
+        p_data = sync_res.get("progress")
+        if isinstance(p_data, dict):
+            course_prog_val = p_data.get("progress_percent")
+        else:
+            course_prog_val = p_data
+    elif course_id is not None:
+        cp = CourseService.calculate_course_progress(db, current_user.id, course_id)
+        course_prog_val = cp.get("progress_percent", 0.0)
+
     progress_payload = {
         "lesson_id": lesson_id,
         "last_position_seconds": progress.last_position_seconds,
         "is_completed": progress.is_completed,
-        "course_progress": sync_res.get("progress") if sync_res else None,
+        "course_progress": course_prog_val,
         "learning_streak": sync_res.get("learning_streak") if sync_res else None,
     }
 
@@ -289,7 +300,7 @@ def update_lesson_progress(
         "lesson_id": lesson_id,
         "last_position_seconds": progress.last_position_seconds,
         "is_completed": progress.is_completed,
-        "course_progress": sync_res.get("progress") if sync_res else None,
+        "course_progress": course_prog_val,
         "learning_streak": sync_res.get("learning_streak") if sync_res else None,
     }
 

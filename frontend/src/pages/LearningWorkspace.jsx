@@ -358,7 +358,10 @@ export default function LearningWorkspace() {
         setTotalLessonsInCourse(totalCount);
         setCompletedCountInCourse(completedCount);
         const pct = Math.round((completedCount / totalCount) * 100);
-        setCourseProgress(courseDetail?.progress !== undefined ? Number(courseDetail.progress) : pct);
+        const resolvedProg = (courseDetail?.progress !== undefined && Number(courseDetail.progress) > 0)
+          ? Number(courseDetail.progress)
+          : pct;
+        setCourseProgress(resolvedProg);
 
         if (!directQuizId) {
           let foundQuiz = null;
@@ -843,8 +846,15 @@ export default function LearningWorkspace() {
       const res = await videoApi.updateProgress(lessonId, targetSec, 100);
 
       // Realtime update course progress percentage immediately
-      if (res?.course_progress !== undefined && res.course_progress !== null) {
-        setCourseProgress(Number(res.course_progress));
+      const rawProg = res?.course_progress;
+      const parsedProg = (typeof rawProg === 'object' && rawProg !== null)
+        ? Number(rawProg.progress_percent ?? 0)
+        : (rawProg !== undefined && rawProg !== null && !isNaN(Number(rawProg)))
+          ? Number(rawProg)
+          : null;
+
+      if (parsedProg !== null) {
+        setCourseProgress(parsedProg);
       } else {
         setCourseProgress((prev) => {
           const total = Math.max(1, totalLessonsInCourse || 1);
@@ -857,7 +867,7 @@ export default function LearningWorkspace() {
       useAppStore.getState().completeDailyTask('video');
 
       if (showToast) {
-        const nextProg = res?.course_progress !== undefined ? res.course_progress : courseProgress;
+        const nextProg = parsedProg !== null ? parsedProg : courseProgress;
         addToast({
           type: 'success',
           title: '🎉 Hoàn Thành Bài Học (100%)',
@@ -892,8 +902,15 @@ export default function LearningWorkspace() {
       const res = await videoApi.updateProgress(lessonId, targetSec, 100);
       setProgressLogged(true);
 
-      const nextProg = (res?.course_progress !== undefined && res.course_progress !== null)
-        ? Number(res.course_progress)
+      const rawProg = res?.course_progress;
+      const parsedProg = (typeof rawProg === 'object' && rawProg !== null)
+        ? Number(rawProg.progress_percent ?? 0)
+        : (rawProg !== undefined && rawProg !== null && !isNaN(Number(rawProg)))
+          ? Number(rawProg)
+          : null;
+
+      const nextProg = parsedProg !== null
+        ? parsedProg
         : Math.max(courseProgress, Math.round((((completedCountInCourse || 0) + 1) / Math.max(1, totalLessonsInCourse || 1)) * 100));
 
       setCourseProgress(nextProg);

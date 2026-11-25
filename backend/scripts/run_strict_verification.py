@@ -10,6 +10,7 @@ from app.models.course import Course, CourseModule, Lesson, Enrollment
 from app.models.payment import Order
 from app.models.platform_sync import WalletTransaction, LearningActivityEvent
 from app.models.video import VideoProgress
+from app.core.security import get_password_hash
 from app.services.course_service import CourseService
 
 BASE_URL = "http://127.0.0.1:8000"
@@ -28,6 +29,7 @@ def clean_user_16():
         u = db.query(User).filter(User.id == 16).first()
         if u:
             u.wallet_balance = 1500000
+            u.hashed_password = get_password_hash("123456")
         db.commit()
     finally:
         db.close()

@@ -15,7 +15,6 @@ import {
   Star,
   Clock,
   Sparkles,
-  ArrowRight,
   Users,
   Bookmark,
   CheckCircle,

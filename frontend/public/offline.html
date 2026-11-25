@@ -72,10 +72,36 @@
     <div class="card">
       <img src="/icons/icon-192x192.png" alt="NexaLearn" class="icon" />
       <h1>Không có kết nối mạng</h1>
-      <p>
+      <p id="status-msg">
         Ứng dụng NexaLearn đang ngoại tuyến. Vui lòng kiểm tra Wi-Fi hoặc dữ liệu di động 4G/5G rồi thử tải lại.
       </p>
-      <button type="button" onclick="window.location.reload()">Thử kết nối lại</button>
+      <button type="button" id="retry-btn" onclick="retryConnection()">Thử kết nối lại</button>
+      <script>
+        function retryConnection() {
+          var btn = document.getElementById('retry-btn');
+          if (btn) {
+            btn.innerText = 'Đang kiểm tra kết nối...';
+            btn.disabled = true;
+          }
+          fetch('/', { method: 'HEAD', cache: 'no-store' })
+            .then(function() {
+              window.location.reload();
+            })
+            .catch(function() {
+              setTimeout(function() {
+                if (btn) {
+                  btn.innerText = 'Thử kết nối lại';
+                  btn.disabled = false;
+                }
+              }, 1200);
+            });
+        }
+        window.addEventListener('online', function() {
+          var status = document.getElementById('status-msg');
+          if (status) status.innerText = 'Đã có kết nối mạng! Đang tự động tải lại...';
+          setTimeout(function() { window.location.reload(); }, 800);
+        });
+      </script>
     </div>
   </body>
 </html>

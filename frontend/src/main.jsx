@@ -59,18 +59,27 @@ const queryClient = new QueryClient({
 
 // Register NexaLearn PWA Service Worker (Android & iOS Standalone App)
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
-      .then((reg) => {
-        if (reg && typeof reg.update === 'function') {
-          reg.update().catch(() => {});
-        }
-      })
-      .catch((err) => {
-        console.warn('[PWA] Service Worker registration skipped:', err);
-      });
-  });
+  if (import.meta.env.PROD) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('/sw.js', { scope: '/' })
+        .then((reg) => {
+          if (reg && typeof reg.update === 'function') {
+            reg.update().catch(() => {});
+          }
+        })
+        .catch((err) => {
+          console.warn('[PWA] Service Worker registration skipped:', err);
+        });
+    });
+  } else {
+    // In dev mode, unregister any stale SW to avoid false 'Offline' intercepts
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (const reg of registrations) {
+        reg.unregister().catch(() => {});
+      }
+    });
+  }
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

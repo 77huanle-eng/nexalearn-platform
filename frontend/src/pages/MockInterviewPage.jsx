@@ -3,6 +3,7 @@ import {
   INITIAL_QUESTIONS,
   STAGE3_CASE_STUDIES,
   LEVEL_METADATA,
+  getRoleLevelLabel,
 } from '../data/mockInterviewData';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -168,6 +169,15 @@ const TRACKS = [
     topic: 'Tiếp khách quốc tế, Thuyết trình & Xử lý khiếu nại',
     icon: '🌐',
     badge: 'Ngoại ngữ',
+    isCoding: false,
+  },
+  {
+    id: 'nail-spa-mgmt',
+    role: 'Tiếng Anh ngành Nail & Chăm Sóc Sắc Đẹp',
+    industry: 'Làm đẹp & Thẩm mỹ',
+    topic: 'Giao tiếp khách quốc tế, Tư vấn dịch vụ Nail & Xử lý phàn nàn',
+    icon: '💅',
+    badge: 'Nail & Spa',
     isCoding: false,
   },
   {
@@ -1910,13 +1920,13 @@ export default function MockInterviewPage() {
             <span className="text-slate-500 dark:text-slate-400 font-bold px-1.5 text-[11px] sm:text-xs">Cấp độ:</span>
             {LEVEL_METADATA.map((meta) => {
               const lvl = meta.key;
-              const displayLabel = isCodingTrack ? meta.itLabel : `${meta.nonItLabel} (${lvl})`;
+              const levelInfo = getRoleLevelLabel(selectedTrack, lvl);
               return (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => handleSelectDifficulty(lvl)}
-                  title={`${meta.title} (${meta.experience}) - ${meta.description}`}
+                  title={`${levelInfo.label} (${levelInfo.exp}) - ${meta.description}`}
                   className={`px-2 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
                     difficulty === lvl
                       ? 'bg-[#0056D2] text-white shadow-md ring-2 ring-blue-400/40'
@@ -1924,8 +1934,8 @@ export default function MockInterviewPage() {
                   }`}
                 >
                   {difficulty === lvl && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>}
-                  <span>{displayLabel}</span>
-                  <span className="text-[10px] opacity-75 font-normal hidden lg:inline">• {meta.experience}</span>
+                  <span>{levelInfo.label}</span>
+                  <span className="text-[10px] opacity-75 font-normal hidden lg:inline">• {levelInfo.exp}</span>
                 </button>
               );
             })}

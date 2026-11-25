@@ -392,7 +392,18 @@ export const useAgentStore = create((set, get) => ({
     try {
       const res = await coursesApi.getCourses({ limit: 100 });
       const list = Array.isArray(res) ? res : res?.data || [];
-      const enrollments = list.filter((c) => Boolean(c?.is_enrolled));
+      const enrollments = list.filter((c) => Boolean(c?.is_enrolled)).map((c) => {
+        const total = Number(c.total_lessons || c.totalLessons || c.modules?.flatMap((m) => m?.lessons || [])?.length || 1);
+        const prog = Number(c.progress || 0);
+        const completed = Number(c.completed_lessons || c.completedLessons || Math.round((prog / 100) * total));
+        return {
+          ...c,
+          total_lessons: total,
+          totalLessons: total,
+          completed_lessons: completed,
+          completedLessons: completed,
+        };
+      });
       set({ enrolledCourses: enrollments });
       return enrollments;
     } catch (e) {

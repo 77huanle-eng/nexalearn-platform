@@ -1,6 +1,61 @@
 // NexaLearn Multi-Industry Mock Interview Data
 // Chuẩn hóa khung năng lực quốc tế áp dụng cho MỌI ngành nghề (Công nghệ, Kinh tế, Tài chính, Y tế, Marketing, Nhân sự, v.v.)
 
+export function getRoleLevelLabel(track, levelKey) {
+  const role = (track?.role || '').toLowerCase();
+  const ind = (track?.industry || '').toLowerCase();
+
+  if (role.includes('nail') || role.includes('spa') || role.includes('làm đẹp') || role.includes('thẩm mỹ')) {
+    if (levelKey === 'Junior') return { label: 'Thợ phụ (Mới vào nghề)', exp: '0–1 năm' };
+    if (levelKey === 'Mid') return { label: 'Thợ chính (Lành nghề)', exp: '2–4 năm' };
+    return { label: 'Quản lý tiệm (Master / Senior)', exp: '5+ năm' };
+  }
+  if (role.includes('y tế') || role.includes('điều dưỡng') || role.includes('chăm sóc sức khỏe')) {
+    if (levelKey === 'Junior') return { label: 'Mới tốt nghiệp (Tập sự)', exp: '0–1 năm' };
+    if (levelKey === 'Mid') return { label: 'Điều dưỡng / KTV chính', exp: '2–4 năm' };
+    return { label: 'Điều dưỡng trưởng (Senior)', exp: '5+ năm' };
+  }
+  if (role.includes('sales') || role.includes('kinh doanh') || role.includes('bán hàng') || role.includes('b2b')) {
+    if (levelKey === 'Junior') return { label: 'Nhân viên kinh doanh', exp: '1–2 năm' };
+    if (levelKey === 'Mid') return { label: 'Chuyên viên tư vấn', exp: '2–4 năm' };
+    return { label: 'Trưởng nhóm / Trưởng phòng', exp: '5+ năm' };
+  }
+  if (role.includes('khách sạn') || role.includes('nhà hàng') || role.includes('f&b') || role.includes('dịch vụ') || role.includes('tiếng anh')) {
+    if (levelKey === 'Junior') return { label: 'Nhân viên mới (Entry)', exp: '0–1 năm' };
+    if (levelKey === 'Mid') return { label: 'Trưởng ca (Supervisor)', exp: '2–3 năm' };
+    return { label: 'Quản lý điều hành (Manager)', exp: '4+ năm' };
+  }
+  if (role.includes('kế toán') || role.includes('tài chính') || role.includes('kiểm toán')) {
+    if (levelKey === 'Junior') return { label: 'Kế toán viên', exp: '1–2 năm' };
+    if (levelKey === 'Mid') return { label: 'Kế toán tổng hợp', exp: '2–4 năm' };
+    return { label: 'Kế toán trưởng / CFO', exp: '5+ năm' };
+  }
+  if (role.includes('marketing') || role.includes('truyền thông')) {
+    if (levelKey === 'Junior') return { label: 'Nhân viên Marketing', exp: '1–2 năm' };
+    if (levelKey === 'Mid') return { label: 'Chuyên viên (Specialist)', exp: '2–4 năm' };
+    return { label: 'Trưởng nhóm / Lead', exp: '5+ năm' };
+  }
+  if (role.includes('nhân sự') || role.includes('hr')) {
+    if (levelKey === 'Junior') return { label: 'Chuyên viên tuyển dụng', exp: '1–2 năm' };
+    if (levelKey === 'Mid') return { label: 'HR Generalist / C&B', exp: '2–4 năm' };
+    return { label: 'Trưởng phòng Nhân sự (HRM)', exp: '5+ năm' };
+  }
+  if (role.includes('thiết kế') || role.includes('ui/ux')) {
+    if (levelKey === 'Junior') return { label: 'Junior Designer', exp: '1–2 năm' };
+    if (levelKey === 'Mid') return { label: 'UI/UX Designer chính', exp: '2–4 năm' };
+    return { label: 'Product Lead / Art Director', exp: '5+ năm' };
+  }
+  if (track?.isCoding) {
+    if (levelKey === 'Junior') return { label: 'Mới đi làm (Junior)', exp: '1–2 năm' };
+    if (levelKey === 'Mid') return { label: 'Có kinh nghiệm (Mid)', exp: '2–4 năm' };
+    return { label: 'Chuyên gia / Lead (Senior)', exp: '5+ năm' };
+  }
+  // Generic fallback
+  if (levelKey === 'Junior') return { label: 'Khởi điểm (Junior)', exp: '1–2 năm' };
+  if (levelKey === 'Mid') return { label: 'Chuyên viên (Mid)', exp: '2–4 năm' };
+  return { label: 'Cấp cao / Quản lý (Senior)', exp: '5+ năm' };
+}
+
 export const LEVEL_METADATA = [
   {
     key: 'Junior',

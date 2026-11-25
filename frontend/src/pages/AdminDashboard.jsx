@@ -31,7 +31,6 @@ import {
   Zap,
   Database,
   Sparkles,
-  ExternalLink,
   Globe,
   Youtube,
   Github,

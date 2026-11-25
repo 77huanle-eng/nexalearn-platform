@@ -23,6 +23,7 @@ try:
     from app.models.course import Course, CourseModule, Lesson, CourseLevel, LessonType, InterviewQuestion
     from app.models.user import User, UserRole
     from app.models.video import VideoAsset, VideoSubtitle
+    from app.models.assessment import Quiz, QuizQuestion
 except ImportError:
     # Hỗ trợ chạy trực tiếp từ thư mục tools hoặc root
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
@@ -30,6 +31,7 @@ except ImportError:
     from app.models.course import Course, CourseModule, Lesson, CourseLevel, LessonType, InterviewQuestion
     from app.models.user import User, UserRole
     from app.models.video import VideoAsset, VideoSubtitle
+    from app.models.assessment import Quiz, QuizQuestion
 
 
 class AIWebCrawler:
@@ -815,6 +817,129 @@ class AIWebCrawler:
                 lesson.content = lesson_md
                 db.commit()
                 db.refresh(lesson)
+
+            # 3b. Tự động cấu trúc trọn vẹn 1 Chương học (Tối thiểu 5 bài học)
+            chapter_lessons = [
+                (
+                    2,
+                    f"Bài 1.2: Cẩm nang lý thuyết nền tảng & Hệ thống thuật ngữ {category}",
+                    LessonType.READING,
+                    900,
+                    f"# Bài 1.2: Cẩm Nang Nền Tảng Chuyên Môn - {title}\n\n"
+                    f"### 1. Tổng quan trọng tâm\n"
+                    f"Bài học này phân tích toàn diện các nguyên lý cốt lõi, bảng thuật ngữ thực chiến và tiêu chuẩn quốc tế cho chủ đề **{title}**.\n\n"
+                    f"### 2. Hệ thống kiến thức then chốt\n"
+                    f"- **Khái niệm định nghĩa**: Nắm vững thuật ngữ kỹ thuật và quy trình chuẩn hóa.\n"
+                    f"- **Quy tắc thực hành**: Áp dụng đúng phương pháp, hạn chế rủi ro và tối ưu năng suất.\n\n"
+                    f"### 3. Tóm tắt nội dung\n"
+                    f"{summary}"
+                ),
+                (
+                    3,
+                    f"Bài 1.3: Kịch bản tình huống thực tế & Thực hành giải quyết vấn đề",
+                    LessonType.READING,
+                    1200,
+                    f"# Bài 1.3: Kịch Bản & Tình Huống Xử Lý Thực Chiến\n\n"
+                    f"### Case Study Trọng Tâm: {title}\n"
+                    f"Trong môi trường công việc thực tế, việc đối mặt với các sự cố bất ngờ đòi hỏi phải có phản xạ nhanh và tư duy có cấu trúc.\n\n"
+                    f"#### Tình huống điển hình:\n"
+                    f"1. Tiếp nhận và phân tích vấn đề.\n"
+                    f"2. Đưa ra giải pháp khắc phục ngắn hạn và phòng ngừa dài hạn.\n"
+                    f"3. Giao tiếp và phối hợp hiệu quả với các bên liên quan."
+                ),
+                (
+                    4,
+                    f"Bài 1.4: Hướng dẫn ứng dụng thực tế & Quy chuẩn chất lượng",
+                    LessonType.READING,
+                    900,
+                    f"# Bài 1.4: Hướng Dẫn Ứng Dụng Thực Tế & Checklist Tiêu Chuẩn\n\n"
+                    f"Bảng kiểm tra (Checklist) từng bước trước khi hoàn tất công việc cho chủ đề: **{title}**.\n\n"
+                    f"- [x] Bước 1: Khảo sát và chuẩn bị công cụ/tài nguyên.\n"
+                    f"- [x] Bước 2: Triển khai theo quy trình kỹ thuật tiêu chuẩn.\n"
+                    f"- [x] Bước 3: Đánh giá chất lượng và kiểm thử kỹ lưỡng.\n"
+                    f"- [x] Bước 4: Bàn giao và ghi nhận kết quả."
+                ),
+                (
+                    5,
+                    f"Bài 1.5: Bài kiểm tra trắc nghiệm đánh giá năng lực Chương 1",
+                    LessonType.QUIZ,
+                    900,
+                    f"Bài kiểm tra trắc nghiệm đánh giá tổng kết kiến thức và kỹ năng thực hành toàn bộ Chương 1 của khóa học {title}."
+                ),
+            ]
+
+            for l_order, l_title, l_type, l_dur, l_content in chapter_lessons:
+                ex_l = db.query(Lesson).filter(Lesson.module_id == module.id, Lesson.lesson_order == l_order).first()
+                if not ex_l:
+                    new_l = Lesson(
+                        module_id=module.id,
+                        lesson_order=l_order,
+                        title=l_title,
+                        lesson_type=l_type,
+                        content=l_content,
+                        duration_seconds=l_dur,
+                    )
+                    db.add(new_l)
+                    db.commit()
+                    db.refresh(new_l)
+
+                    if l_type == LessonType.QUIZ:
+                        ex_qz = db.query(Quiz).filter(Quiz.lesson_id == new_l.id).first()
+                        if not ex_qz:
+                            qz = Quiz(
+                                lesson_id=new_l.id,
+                                title=f"Trắc Nghiệm Đánh Giá Năng Lực: {title}",
+                                passing_score_percent=80,
+                            )
+                            db.add(qz)
+                            db.commit()
+                            db.refresh(qz)
+
+                            default_qs = [
+                                {
+                                    "question_text": f"Mục tiêu cốt lõi của khóa học '{title}' là gì?",
+                                    "options": [
+                                        f"Nắm vững nguyên lý và thành thạo kỹ năng thực chiến của {title}",
+                                        "Chỉ học lý thuyết trừu tượng không áp dụng",
+                                        "Làm theo cảm tính không theo quy trình",
+                                        "Bỏ qua mọi tiêu chuẩn chất lượng"
+                                    ],
+                                    "correct_option_index": 0,
+                                    "explanation": "Khóa học tập trung vào việc đào tạo kỹ năng thực chiến, chuẩn hóa quy trình và tư duy nghề nghiệp."
+                                },
+                                {
+                                    "question_text": "Phương pháp tiếp cận nào được khuyến nghị khi đối mặt với tình huống phức tạp trong ngành?",
+                                    "options": [
+                                        "Phân tích nguyên nhân gốc rễ, chia nhỏ vấn đề và áp dụng quy trình chuẩn",
+                                        "Đoán mò và thử nghiệm bừa bãi",
+                                        "Bỏ qua không giải quyết",
+                                        "Đổ lỗi cho hoàn cảnh"
+                                    ],
+                                    "correct_option_index": 0,
+                                    "explanation": "Tư duy phân tích nguyên nhân gốc rễ kết hợp quy chuẩn thực hành là chìa khóa giải quyết vấn đề hiệu quả."
+                                },
+                                {
+                                    "question_text": "Tiêu chí quan trọng nhất để đánh giá chất lượng công việc là gì?",
+                                    "options": [
+                                        "Độ chính xác, sự an toàn, trải nghiệm người dùng và tính bền vững",
+                                        "Chỉ cần làm nhanh bất chấp lỗi",
+                                        "Không cần kiểm tra lại",
+                                        "Làm cho xong việc"
+                                    ],
+                                    "correct_option_index": 0,
+                                    "explanation": "Chất lượng chuyên nghiệp luôn đề cao độ chính xác, an toàn và giá trị lâu dài."
+                                }
+                            ]
+                            for q_item in default_qs:
+                                qq = QuizQuestion(
+                                    quiz_id=qz.id,
+                                    question_text=q_item["question_text"],
+                                    options=json.dumps(q_item["options"], ensure_ascii=False),
+                                    correct_option_index=q_item["correct_option_index"],
+                                    explanation=q_item["explanation"],
+                                )
+                                db.add(qq)
+                            db.commit()
 
             # 4. Tạo hoặc Cập nhật VideoAsset (chứa link nhúng YouTube)
             if embed_url:

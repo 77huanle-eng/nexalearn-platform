@@ -251,25 +251,40 @@ def get_course_detail(
             )
             .first()
         )
-        is_enrolled = enrollment is not None
-
-        if is_enrolled:
-            lesson_ids = [l.id for mod in course.modules for l in mod.lessons]
-            if lesson_ids:
-                done_rows = (
-                    db.query(VideoProgress.lesson_id)
-                    .filter(
-                        VideoProgress.user_id == current_user.id,
-                        VideoProgress.lesson_id.in_(lesson_ids),
-                        VideoProgress.is_completed == True,
-                    )
-                    .all()
+        lesson_ids = [l.id for mod in course.modules for l in mod.lessons]
+        if lesson_ids:
+            done_rows = (
+                db.query(VideoProgress.lesson_id)
+                .filter(
+                    VideoProgress.user_id == current_user.id,
+                    VideoProgress.lesson_id.in_(lesson_ids),
+                    VideoProgress.is_completed == True,
                 )
-                completed_lesson_ids = {int(r[0]) for r in done_rows}
+                .all()
+            )
+            completed_lesson_ids = {int(r[0]) for r in done_rows}
 
-            course_progress = CourseService.calculate_course_progress(db, current_user.id, course.id)
-        else:
-            course_progress = {"progress_percent": 0.0, "is_completed": False}
+        # Auto-enroll for free courses or if user has active progress
+        if enrollment is None and (getattr(course, "is_free", False) or len(completed_lesson_ids) > 0):
+            enrollment = Enrollment(
+                user_id=current_user.id,
+                course_id=course.id,
+                status="ACTIVE",
+                progress_percent=0.0,
+                enrolled_at=datetime.utcnow(),
+            )
+            db.add(enrollment)
+            db.commit()
+            db.refresh(enrollment)
+
+        is_enrolled = enrollment is not None
+        course_progress = CourseService.calculate_course_progress(db, current_user.id, course.id)
+        if enrollment is not None and course_progress.get("progress_percent") is not None:
+            if enrollment.progress_percent != float(course_progress["progress_percent"]):
+                enrollment.progress_percent = float(course_progress["progress_percent"])
+                if course_progress.get("is_completed"):
+                    enrollment.status = "COMPLETED"
+                db.commit()
 
     syllabus = []
     for mod in course.modules:

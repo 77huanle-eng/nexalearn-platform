@@ -372,7 +372,11 @@ export default function MyCoursesPage() {
                           <span>Tiến độ học tập</span>
                         </span>
                         <span className="font-extrabold text-[#FF6A00]">
-                          {course.completedLessons || 0} / {course.totalLessons || 20} bài ({course.progress || 0}%)
+                          {(() => {
+                            const total = Number(course.total_lessons || course.totalLessons || (course.modules?.flatMap((m) => m.lessons)?.length) || 1);
+                            const completed = Number(course.completed_lessons || course.completedLessons || Math.round(((course.progress || 0) / 100) * total));
+                            return `${completed} / ${total} bài (${course.progress || 0}%)`;
+                          })()}
                         </span>
                       </div>
                       <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
