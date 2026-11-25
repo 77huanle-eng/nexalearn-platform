@@ -89,6 +89,10 @@ export default function LearningWorkspace() {
   const [prevLesson, setPrevLesson] = useState(null);
   const [courseProgress, setCourseProgress] = useState(0);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const ytPlayerRef = useRef(null);
+  const [totalLessonsInCourse, setTotalLessonsInCourse] = useState(1);
+  const [completedCountInCourse, setCompletedCountInCourse] = useState(0);
+  const [completingLesson, setCompletingLesson] = useState(false);
 
   // Quality & Playback Speed Controls
   const [quality, setQuality] = useState('1080p');
@@ -323,7 +327,7 @@ export default function LearningWorkspace() {
     if (Array.isArray(loadedData?.notes)) {
       setNotes(loadedData.notes);
     }
-    if (loadedData?.is_completed) {
+    if (loadedData?.is_completed || loadedData?.isCompleted) {
       setProgressLogged(true);
     }
 
@@ -348,9 +352,11 @@ export default function LearningWorkspace() {
         nextLessonRef.current = next;
 
         const completedCount = allLessons.filter(
-          (l) => l.is_completed || l.completed || String(l.id) === String(lessonId && loadedData?.is_completed ? lessonId : -1)
+          (l) => l.is_completed || l.completed || String(l.id) === String(lessonId && (loadedData?.is_completed || loadedData?.isCompleted) ? lessonId : -1)
         ).length;
         const totalCount = allLessons.length || 1;
+        setTotalLessonsInCourse(totalCount);
+        setCompletedCountInCourse(completedCount);
         const pct = Math.round((completedCount / totalCount) * 100);
         setCourseProgress(courseDetail?.progress !== undefined ? Number(courseDetail.progress) : pct);
 
@@ -418,6 +424,15 @@ export default function LearningWorkspace() {
   };
 
   const seekYouTube = (seconds, autoplay = true) => {
+    if (ytPlayerRef.current && typeof ytPlayerRef.current.seekTo === 'function') {
+      try {
+        ytPlayerRef.current.seekTo(seconds, true);
+        if (autoplay && typeof ytPlayerRef.current.playVideo === 'function') {
+          ytPlayerRef.current.playVideo();
+        }
+        return;
+      } catch {}
+    }
     if (!youtubeIframeRef.current?.contentWindow) return;
     try {
       youtubeIframeRef.current.contentWindow.postMessage(
@@ -574,16 +589,19 @@ export default function LearningWorkspace() {
         ];
       });
     });
-    const unsubProgress = realtimeClient.on('LESSON_COMPLETED', (payload) => {
+    const handleProgressPayload = (payload) => {
       const data = payload?.data ?? payload;
-      if (data?.course_progress !== undefined) {
+      if (data?.course_progress !== undefined && data.course_progress !== null) {
         setCourseProgress(Number(data.course_progress));
       }
-    });
+    };
+    const unsubCompleted = realtimeClient.on('LESSON_COMPLETED', handleProgressPayload);
+    const unsubProgressUpdated = realtimeClient.on('LESSON_PROGRESS_UPDATED', handleProgressPayload);
     return () => {
       unsubRoom();
       unsubNote();
-      unsubProgress();
+      unsubCompleted();
+      unsubProgressUpdated();
     };
   }, [lessonId]);
 
@@ -815,33 +833,187 @@ export default function LearningWorkspace() {
     sendWatchPartyPlayback('seek', targetSec);
   };
 
+  // ==================== UNIFIED PROGRESS & REAL-TIME COMPLETION ENGINE ====================
+  const handleLessonCompleted = async (finalSeconds = null, showToast = true) => {
+    if (progressLogged) return;
+    setProgressLogged(true);
+
+    const targetSec = Math.round(finalSeconds || currentTime || duration || 600);
+    try {
+      const res = await videoApi.updateProgress(lessonId, targetSec, 100);
+
+      // Realtime update course progress percentage immediately
+      if (res?.course_progress !== undefined && res.course_progress !== null) {
+        setCourseProgress(Number(res.course_progress));
+      } else {
+        setCourseProgress((prev) => {
+          const total = Math.max(1, totalLessonsInCourse || 1);
+          const done = Math.min(total, (completedCountInCourse || 0) + 1);
+          return Math.max(prev, Math.round((done / total) * 100));
+        });
+      }
+
+      await syncLessonCompletionRewards();
+      useAppStore.getState().completeDailyTask('video');
+
+      if (showToast) {
+        const nextProg = res?.course_progress !== undefined ? res.course_progress : courseProgress;
+        addToast({
+          type: 'success',
+          title: '🎉 Hoàn Thành Bài Học (100%)',
+          message: `Bạn đã hoàn thành bài học "${videoData?.title || ''}"! Tiến độ khóa học cập nhật lên ${nextProg}%.`,
+          duration: 4000,
+        });
+      }
+
+      const targetNext = nextLessonRef.current || nextLesson;
+      if (targetNext?.id) {
+        setTimeout(() => {
+          addToast({
+            type: 'info',
+            title: 'Sẵn sàng bài tiếp theo',
+            message: `Bấm "Bài tiếp theo" để chuyển sang: "${targetNext.title || ''}"`,
+            duration: 3500,
+          });
+        }, 1000);
+      } else {
+        setShowCompletionModal(true);
+      }
+      return res;
+    } catch (err) {
+      console.warn('handleLessonCompleted error:', err);
+    }
+  };
+
+  const handleManualCompleteLesson = async () => {
+    setCompletingLesson(true);
+    try {
+      const targetSec = Math.round(duration || currentTime || 600);
+      const res = await videoApi.updateProgress(lessonId, targetSec, 100);
+      setProgressLogged(true);
+
+      const nextProg = (res?.course_progress !== undefined && res.course_progress !== null)
+        ? Number(res.course_progress)
+        : Math.max(courseProgress, Math.round((((completedCountInCourse || 0) + 1) / Math.max(1, totalLessonsInCourse || 1)) * 100));
+
+      setCourseProgress(nextProg);
+      await syncLessonCompletionRewards();
+      useAppStore.getState().completeDailyTask('video');
+
+      addToast({
+        type: 'success',
+        title: '🎉 Đã Hoàn Thành Bài Học!',
+        message: `Tiến độ khóa học của bạn đã được cập nhật lên ${nextProg}% thành công!`,
+        duration: 4000,
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Lỗi cập nhật tiến độ',
+        message: 'Không thể cập nhật tiến độ lúc này. Vui lòng kiểm tra kết nối mạng và thử lại!',
+      });
+    } finally {
+      setCompletingLesson(false);
+    }
+  };
+
   const handleTimeUpdate = () => {
     if (!videoRef.current) return;
     const current = videoRef.current.currentTime;
     const dur = videoRef.current.duration || 600;
     setCurrentTime(current);
     setDuration(dur);
-
     syncTranscriptToTime(current);
 
     // Auto mark completion at >= 90% duration
     if (dur > 0 && current / dur >= 0.9 && !progressLogged) {
-      setProgressLogged(true);
-      videoApi
-        .updateProgress(lessonId, Math.round(current), 100)
-        .then(() => syncLessonCompletionRewards())
-        .catch(() => { });
-      useAppStore.getState().completeDailyTask('video');
-      addToast({
-        type: 'success',
-        title: 'Hoàn Thành Bài Học (>= 90%)',
-        message: `Bạn đã hoàn thành bài học "${videoData?.title || ''}"! Tiến độ đã được lưu vào hệ thống.`,
-      });
+      handleLessonCompleted(current, true);
     }
   };
 
-  // YouTube infoDelivery listener & sync
+  // YouTube IFrame API Script Loader
   useEffect(() => {
+    if (!isYouTubeVideo) return;
+    if (!window.YT) {
+      const existing = document.getElementById('youtube-iframe-api');
+      if (!existing) {
+        const tag = document.createElement('script');
+        tag.id = 'youtube-iframe-api';
+        tag.src = 'https://www.youtube.com/iframe_api';
+        const firstScript = document.getElementsByTagName('script')[0];
+        firstScript?.parentNode?.insertBefore(tag, firstScript);
+      }
+    }
+  }, [isYouTubeVideo]);
+
+  // YouTube Player Poller & Listener (1s Realtime Sync)
+  useEffect(() => {
+    if (!isYouTubeVideo) return;
+
+    let pollInterval = null;
+
+    const setupPlayer = () => {
+      if (window.YT && window.YT.Player && youtubeIframeRef.current) {
+        try {
+          if (!ytPlayerRef.current) {
+            ytPlayerRef.current = new window.YT.Player(youtubeIframeRef.current, {
+              events: {
+                onReady: (ev) => {
+                  const d = ev.target.getDuration();
+                  if (d > 0) setDuration(d);
+                },
+                onStateChange: (ev) => {
+                  // 1: PLAYING, 2: PAUSED, 0: ENDED
+                  if (ev.data === 1) setIsPlaying(true);
+                  else if (ev.data === 2) setIsPlaying(false);
+                  else if (ev.data === 0) {
+                    setIsPlaying(false);
+                    handleLessonCompleted(duration || 600, true);
+                  }
+                },
+              },
+            });
+          }
+        } catch {}
+      }
+    };
+
+    if (window.YT && window.YT.Player) {
+      setupPlayer();
+    } else {
+      window.onYouTubeIframeAPIReady = setupPlayer;
+    }
+
+    // 1-second interval ensures currentTime, transcript highlighting, and >= 90% completion sync reliably
+    pollInterval = setInterval(() => {
+      // Priority A: Try YT Player instance
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.getCurrentTime === 'function') {
+        try {
+          const cur = ytPlayerRef.current.getCurrentTime();
+          const dur = ytPlayerRef.current.getDuration() || duration;
+          if (typeof cur === 'number' && cur >= 0) {
+            setCurrentTime(cur);
+            syncTranscriptToTime(cur);
+            if (dur > 0 && cur / dur >= 0.9 && !progressLogged) {
+              handleLessonCompleted(cur, true);
+            }
+          }
+          if (typeof dur === 'number' && dur > 0 && dur !== duration) {
+            setDuration(dur);
+          }
+        } catch {}
+      } else if (youtubeIframeRef.current?.contentWindow) {
+        // Priority B: postMessage fallback pings
+        try {
+          const cw = youtubeIframeRef.current.contentWindow;
+          cw.postMessage(JSON.stringify({ event: 'listening' }), '*');
+          cw.postMessage(JSON.stringify({ event: 'command', func: 'getCurrentTime' }), '*');
+          cw.postMessage(JSON.stringify({ event: 'command', func: 'getDuration' }), '*');
+        } catch {}
+      }
+    }, 1000);
+
+    // postMessage receiver for responses
     const handleYTMessage = (e) => {
       try {
         const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
@@ -853,17 +1025,7 @@ export default function LearningWorkspace() {
 
             const dur = data.info.duration || duration || 600;
             if (dur > 0 && cur / dur >= 0.9 && !progressLogged) {
-              setProgressLogged(true);
-              videoApi
-                .updateProgress(lessonId, Math.round(cur), 100)
-                .then(() => syncLessonCompletionRewards())
-                .catch(() => { });
-              useAppStore.getState().completeDailyTask('video');
-              addToast({
-                type: 'success',
-                title: 'Hoàn Thành Bài Học (>= 90%)',
-                message: `Bạn đã hoàn thành bài học "${videoData?.title || ''}"! Tiến độ đã được lưu vào hệ thống.`,
-              });
+              handleLessonCompleted(cur, true);
             }
           }
 
@@ -876,43 +1038,29 @@ export default function LearningWorkspace() {
             else if (data.info.playerState === 2) setIsPlaying(false);
             else if (data.info.playerState === 0) {
               setIsPlaying(false);
-              if (!progressLogged) {
-                setProgressLogged(true);
-                videoApi
-                  .updateProgress(lessonId, Math.round(duration || 600), 100)
-                  .then(() => syncLessonCompletionRewards())
-                  .catch(() => { });
-                useAppStore.getState().completeDailyTask('video');
-              }
-              const targetNext = nextLessonRef.current || nextLesson;
-              if (targetNext?.id) {
-                addToast({
-                  type: 'success',
-                  title: '🎉 Hoàn thành video bài học!',
-                  message: `Đang chuyển sang bài tiếp theo: "${targetNext.title || ''}"...`,
-                  duration: 3500,
-                });
-                setTimeout(() => {
-                  navigate(
-                    (targetNext.lesson_type?.toLowerCase() === 'quiz' || targetNext.type === 'quiz')
-                      ? `/quiz/${targetNext.id}`
-                      : `/learn/${targetNext.id}`
-                  );
-                }, 2500);
-              } else {
-                setShowCompletionModal(true);
-              }
+              handleLessonCompleted(duration || 600, true);
             }
           }
+        } else if (data?.event === 'onStateChange') {
+          if (data.info === 0 || data.data === 0) {
+            setIsPlaying(false);
+            handleLessonCompleted(duration || 600, true);
+          }
         }
-      } catch {
-        // Not a JSON message, ignore
-      }
+      } catch {}
     };
 
     window.addEventListener('message', handleYTMessage);
-    return () => window.removeEventListener('message', handleYTMessage);
-  }, [videoData, duration, progressLogged, lessonId, addToast]);
+
+    return () => {
+      if (pollInterval) clearInterval(pollInterval);
+      window.removeEventListener('message', handleYTMessage);
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.destroy === 'function') {
+        try { ytPlayerRef.current.destroy(); } catch {}
+        ytPlayerRef.current = null;
+      }
+    };
+  }, [isYouTubeVideo, youtubeEmbedSrc, progressLogged, duration, lessonId]);
 
   // Auto-scroll active transcript segment smoothly into view
   useEffect(() => {
@@ -1537,6 +1685,7 @@ export default function LearningWorkspace() {
             {isYouTubeVideo ? (
               <div className="w-full aspect-video bg-black flex items-center justify-center">
                 <iframe
+                  id="youtube-player-iframe"
                   ref={youtubeIframeRef}
                   onLoad={() => {
                     if (youtubeIframeRef.current?.contentWindow) {
@@ -1892,11 +2041,33 @@ export default function LearningWorkspace() {
               </button>
             </div>
 
-            {/* Course Progress Indicator */}
-            <div className="flex items-center gap-3 w-full sm:w-auto sm:min-w-[240px] justify-end">
-              <div className="flex-1 text-right">
+            {/* Course Progress Indicator & Manual Completion Button */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full sm:w-auto justify-end">
+              {progressLogged ? (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>Đã hoàn thành</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={completingLesson}
+                  onClick={handleManualCompleteLesson}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-xs cursor-pointer shrink-0 disabled:opacity-50"
+                  title="Đánh dấu đã xem xong bài học này để cập nhật tiến độ ngay lập tức"
+                >
+                  {completingLesson ? (
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" />
+                  )}
+                  <span>Hoàn thành bài học</span>
+                </button>
+              )}
+
+              <div className="w-36 sm:w-44 text-right">
                 <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  <span className="truncate max-w-[160px] text-slate-500 text-[11px]">{courseTitle || 'Tiến độ khóa học'}</span>
+                  <span className="truncate max-w-[120px] text-slate-500 text-[11px]">{courseTitle || 'Tiến độ khóa học'}</span>
                   <span className="font-bold text-[#FF6A00] dark:text-orange-400">{courseProgress}%</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -1911,7 +2082,7 @@ export default function LearningWorkspace() {
                 <button
                   type="button"
                   onClick={() => setShowCompletionModal(true)}
-                  className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-xs transition cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-xs transition cursor-pointer"
                   title="Xem chứng chỉ hoàn thành khóa học"
                 >
                   <Award className="w-4 h-4" />
