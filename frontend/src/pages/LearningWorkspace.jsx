@@ -85,6 +85,7 @@ export default function LearningWorkspace() {
   const [progressLogged, setProgressLogged] = useState(false);
   const [selectedTranscriptIndex, setSelectedTranscriptIndex] = useState(0);
   const [courseTitle, setCourseTitle] = useState('');
+  const [courseCategory, setCourseCategory] = useState('');
   const [nextLesson, setNextLesson] = useState(null);
   const [prevLesson, setPrevLesson] = useState(null);
   const [courseProgress, setCourseProgress] = useState(0);
@@ -184,6 +185,62 @@ export default function LearningWorkspace() {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     return `${base}?enablejsapi=1&origin=${encodeURIComponent(origin)}`;
   }, [videoData, videoSourceUrl]);
+
+  // Kiểm tra khóa học có phải dành cho lập trình viên / công nghệ thông tin hay không
+  const isProgrammingCourse = useMemo(() => {
+    const rawCategory = (courseCategory || videoData?.course_category || videoData?.category || '').toLowerCase();
+    const rawTitle = (courseTitle || videoData?.course_title || videoData?.title || '').toLowerCase();
+    const rawCombined = `${rawCategory} ${rawTitle}`;
+
+    // Các ngành nghề phi công nghệ (Nail, Spa, làm đẹp, ẩm thực, tiếng Anh giao tiếp thông thường...)
+    const nonItKeywords = [
+      'nail', 'móng', 'spa', 'làm đẹp', 'nấu ăn', 'ẩm thực',
+      'tiếng anh giao tiếp', 'giao tiếp công sở', 'ngôn ngữ & giao tiếp',
+      'bán hàng', 'sales', 'marketing', 'kế toán', 'nhân sự', 'quản trị kinh doanh', 'văn phòng'
+    ];
+    const isExplicitlyNonIt = nonItKeywords.some((kw) => rawCombined.includes(kw));
+
+    // Các từ khóa kỹ thuật lập trình / phát triển phần mềm
+    const itKeywords = [
+      'lập trình', 'code', 'coding', 'developer', 'software', 'programming',
+      'web development', 'frontend', 'front-end', 'backend', 'back-end',
+      'fullstack', 'full-stack', 'golang', 'python', 'javascript', 'typescript',
+      'react', 'vue', 'angular', 'node', 'java', 'c++', 'c#', 'rust', 'php',
+      'fastapi', 'django', 'spring', 'microservices', 'devops', 'docker', 'kubernetes',
+      'data science', 'machine learning', 'ai & machine learning', 'cybersecurity',
+      'api', 'kafka', 'wasm', 'database', 'sql', 'concurrency', 'goroutine'
+    ];
+    const hasItKeywords = itKeywords.some((kw) => rawCombined.includes(kw));
+
+    if (isExplicitlyNonIt && !hasItKeywords) {
+      return false;
+    }
+    return hasItKeywords;
+  }, [courseCategory, videoData, courseTitle]);
+
+  // Kiểm tra học viên có ngành nghề / chuyên môn là lập trình viên hay không
+  const isProgrammerUser = useMemo(() => {
+    if (!user) return false;
+    const headline = (user.headline || user.student_profile?.headline || '').toLowerCase();
+    const track = (user.learning_track || user.student_profile?.learning_track || '').toLowerCase();
+    const org = (user.organization || user.student_profile?.organization || '').toLowerCase();
+    const bio = (user.bio || '').toLowerCase();
+    const userText = `${headline} ${track} ${org} ${bio}`;
+
+    const devKeywords = [
+      'lập trình', 'developer', 'dev', 'programmer', 'coder',
+      'kỹ sư phần mềm', 'software engineer', 'it', 'cntt',
+      'full stack', 'fullstack', 'backend', 'frontend', 'web dev',
+      'software', 'computer science', 'khoa học máy tính',
+      'ai & multi-agent systems', 'full-stack software engineering',
+      'post-quantum cybersecurity', 'data science & mlops'
+    ];
+
+    return devKeywords.some((kw) => userText.includes(kw));
+  }, [user]);
+
+  // Chỉ hiển thị nút Bài Tập Sandbox khi khóa học là lập trình HOẶC học viên là lập trình viên
+  const canAccessSandbox = isProgrammingCourse || isProgrammerUser;
 
   // Active Tool Tab
   const [activeToolTab, setActiveToolTab] = useState('podcast'); // 'podcast' | 'flashcards' | 'debate' | 'journal'
@@ -339,6 +396,12 @@ export default function LearningWorkspace() {
     }
 
     setVideoData(loadedData);
+    if (loadedData?.course_category) {
+      setCourseCategory(loadedData.course_category);
+    }
+    if (loadedData?.course_title) {
+      setCourseTitle(loadedData.course_title);
+    }
     if (Array.isArray(loadedData?.notes)) {
       setNotes(loadedData.notes);
     }
@@ -358,6 +421,9 @@ export default function LearningWorkspace() {
         const courseDetail = await coursesApi.getCourseDetail(courseLookupId);
         const modules = courseDetail?.syllabus || courseDetail?.modules || [];
         setCourseTitle(courseDetail?.title || '');
+        if (courseDetail?.category) {
+          setCourseCategory(courseDetail.category);
+        }
         const allLessons = modules.flatMap((m) => m?.lessons || []);
         const curIdx = allLessons.findIndex((l) => String(l.id) === String(lessonId));
         const prev = curIdx > 0 ? allLessons[curIdx - 1] : null;
@@ -1668,15 +1734,17 @@ export default function LearningWorkspace() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => navigate('/sandbox')}
-            className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-            title="Thực hành bài tập lập trình tương ứng trên Code Sandbox IDE"
-          >
-            <Code2 className="w-4 h-4 text-[#FF6A00]" />
-            <span>Bài Tập Sandbox Thực Chiến</span>
-          </button>
+          {canAccessSandbox && (
+            <button
+              type="button"
+              onClick={() => navigate('/sandbox')}
+              className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+              title="Thực hành bài tập lập trình tương ứng trên Code Sandbox IDE"
+            >
+              <Code2 className="w-4 h-4 text-[#FF6A00]" />
+              <span>Bài Tập Sandbox Thực Chiến</span>
+            </button>
+          )}
 
           {videoData?.videoUrl && (videoData.videoUrl.includes('youtube.com') || videoData.videoUrl.includes('youtu.be')) && (
             <a

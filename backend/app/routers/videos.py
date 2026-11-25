@@ -94,8 +94,9 @@ def get_lesson_video_detail(
     if not lesson:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài học.")
 
+    course = None
     if current_user:
-        _verify_lesson_enrollment(lesson, current_user, db)
+        course = _verify_lesson_enrollment(lesson, current_user, db)
     else:
         module = db.query(CourseModule).filter(CourseModule.id == lesson.module_id).first() if lesson.module_id else None
         course = db.query(Course).filter(Course.id == module.course_id).first() if module and module.course_id else None
@@ -104,6 +105,11 @@ def get_lesson_video_detail(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Vui lòng đăng nhập để truy cập bài học này.",
             )
+
+    if not course and lesson.module_id:
+        mod_rec = db.query(CourseModule).filter(CourseModule.id == lesson.module_id).first()
+        if mod_rec and mod_rec.course_id:
+            course = db.query(Course).filter(Course.id == mod_rec.course_id).first()
 
     video = db.query(VideoAsset).filter(VideoAsset.lesson_id == lesson.id).first()
     subtitles = db.query(VideoSubtitle).filter(VideoSubtitle.video_asset_id == video.id).all() if video else []
@@ -186,6 +192,9 @@ def get_lesson_video_detail(
             }
             for n in notes
         ],
+        "course_id": course.id if course else None,
+        "course_title": course.title if course else None,
+        "course_category": course.category if course else None,
     }
 
 
