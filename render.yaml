@@ -44,3 +44,15 @@ services:
         value: "1213102005"
       - key: SEPAY_ACCOUNT_NAME
         value: LE TRINH VU HUAN
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        value: 77huanle@gmail.com
+      - key: SMTP_PASSWORD
+        value: wviuuzgcjhmzpvcr
+      - key: SMTP_FROM_EMAIL
+        value: 77huanle@gmail.com
+      - key: SMTP_USE_TLS
+        value: "True"

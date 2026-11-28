@@ -39,7 +39,9 @@ def _get_smtp_config() -> Optional[Dict[str, Any]]:
     password = (getattr(settings, "SMTP_PASSWORD", None) or os.environ.get("SMTP_PASSWORD") or "").strip()
     sender = (
         getattr(settings, "SMTP_FROM", None)
+        or getattr(settings, "SMTP_FROM_EMAIL", None)
         or os.environ.get("SMTP_FROM")
+        or os.environ.get("SMTP_FROM_EMAIL")
         or user
         or "no-reply@nexalearn.ai"
     ).strip()
