@@ -938,10 +938,16 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
         text_content=f"Mã OTP đặt lại mật khẩu NexaLearn của bạn là: {otp_code}. Mã có hiệu lực trong 15 phút.",
     )
 
+    smtp_active = bool(
+        getattr(settings, "SMTP_HOST", "").strip()
+        and getattr(settings, "SMTP_USER", "").strip()
+    )
+
     return {
         "ok": True,
         "message": f"Mã xác nhận (OTP) 6 chữ số đã được gửi tới email {clean_email}.",
-        "debug_otp": otp_code if getattr(settings, "DEBUG", False) else None,
+        "debug_otp": otp_code if (not smtp_active or getattr(settings, "DEBUG", False)) else None,
+        "smtp_configured": smtp_active,
     }
 
 

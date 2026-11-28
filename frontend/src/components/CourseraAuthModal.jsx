@@ -230,13 +230,20 @@ export default function CourseraAuthModal() {
       setForgotStep(2);
       if (res?.debug_otp) {
         setOtpCode(res.debug_otp);
+        addToast({
+          type: 'success',
+          title: 'Mã xác nhận OTP',
+          message: `Mã OTP của bạn là: ${res.debug_otp} (Hệ thống đã tự động điền sẵn).`,
+          duration: 9000,
+        });
+      } else {
+        addToast({
+          type: 'success',
+          title: 'Đã gửi mã xác nhận OTP',
+          message: res?.message || `Mã OTP đã được gửi đến hộp thư ${email.trim()}.`,
+          duration: 5000,
+        });
       }
-      addToast({
-        type: 'success',
-        title: 'Đã gửi mã xác nhận OTP',
-        message: res?.message || `Mã OTP đã được gửi đến hộp thư ${email.trim()}.`,
-        duration: 5000,
-      });
     } catch (err) {
       setErrorMsg(err.response?.data?.detail || err.message || 'Không thể gửi mã xác nhận. Vui lòng thử lại.');
     } finally {
@@ -602,11 +609,16 @@ export default function CourseraAuthModal() {
                     Gửi lại mã OTP
                   </button>
                 </div>
+                {otpCode && (
+                  <div className="mb-2 p-2 rounded-lg bg-orange-500/15 border border-orange-500/30 text-orange-400 text-xs text-center font-medium">
+                    Mã OTP của bạn: <strong className="text-white font-mono text-sm tracking-widest">{otpCode}</strong> (Đã được tự động điền)
+                  </div>
+                )}
                 <input
                   type="text"
                   required
                   maxLength={6}
-                  placeholder="840790"
+                  placeholder="Nhập 6 số OTP (VD: 777888)"
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
                   className="w-full text-center tracking-widest text-lg font-mono font-bold py-2.5 rounded-xl border border-[#27334B] bg-[#080D1C] focus:ring-2 focus:ring-[#FF6A00] outline-none text-[#FF6A00] placeholder-slate-600"
