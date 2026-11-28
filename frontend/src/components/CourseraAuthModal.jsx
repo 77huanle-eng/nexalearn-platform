@@ -602,6 +602,10 @@ export default function CourseraAuthModal() {
                 </div>
                 <input
                   type="text"
+                  name="otp"
+                  id="otp"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
                   required
                   maxLength={6}
                   placeholder="Nhập 6 số OTP từ email"
@@ -618,6 +622,9 @@ export default function CourseraAuthModal() {
                 <div className="relative">
                   <input
                     type={showNewPassword ? 'text' : 'password'}
+                    name="new-password"
+                    id="new-password"
+                    autoComplete="new-password"
                     required
                     placeholder="Tối thiểu 6 ký tự"
                     value={newPassword}
@@ -642,6 +649,9 @@ export default function CourseraAuthModal() {
                 <div className="relative">
                   <input
                     type={showNewPassword ? 'text' : 'password'}
+                    name="confirm-password"
+                    id="confirm-password"
+                    autoComplete="new-password"
                     required
                     placeholder="Nhập lại mật khẩu mới"
                     value={confirmPassword}
