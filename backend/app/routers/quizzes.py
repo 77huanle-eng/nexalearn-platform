@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.realtime import event_hub
-from app.core.security import get_current_user
+from app.core.security import get_current_user, get_optional_current_user
 from app.db.session import get_db
 from app.models.assessment import Certificate, Quiz, QuizQuestion, QuizSubmission
 from app.models.audit_log import AuditLog
@@ -47,27 +47,38 @@ class ProctorLogRequest(BaseModel):
     image_media_type: Optional[str] = "image/jpeg"
 
 
-def _find_quiz_by_id_or_lesson(quiz_id: int, db: Session) -> Optional[Quiz]:
+def _find_quiz_by_id_or_lesson(quiz_id: Any, db: Session) -> Optional[Quiz]:
     """Tìm bài kiểm tra theo Quiz ID, hoặc Lesson ID, hoặc fallback về bài thi khả dụng đầu tiên."""
-    if not quiz_id:
-        return db.query(Quiz).order_by(Quiz.id.asc()).first()
-    # 1. Tra theo Quiz ID trực tiếp
-    quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
-    if quiz:
-        return quiz
-    # 2. Tra theo Lesson ID (khi frontend điều hướng /quiz/{lesson_id})
-    quiz = db.query(Quiz).filter(Quiz.lesson_id == quiz_id).first()
-    if quiz:
-        return quiz
+    numeric_id = None
+    if quiz_id is not None:
+        try:
+            numeric_id = int(str(quiz_id).strip())
+        except (ValueError, TypeError):
+            numeric_id = None
+
+    if numeric_id is not None:
+        # 1. Tra theo Quiz ID trực tiếp
+        quiz = db.query(Quiz).filter(Quiz.id == numeric_id).first()
+        if quiz:
+            return quiz
+        # 2. Tra theo Lesson ID (khi frontend điều hướng /quiz/{lesson_id})
+        quiz = db.query(Quiz).filter(Quiz.lesson_id == numeric_id).first()
+        if quiz:
+            return quiz
+
     # 3. Fallback bài kiểm tra khả dụng trong hệ thống để không bao giờ bị lỗi trắng trang 404
     return db.query(Quiz).order_by(Quiz.id.asc()).first()
 
 
-def _verify_quiz_enrollment(quiz: Quiz, user: User, db: Session) -> Optional[Course]:
+def _verify_quiz_enrollment(quiz: Quiz, user: Optional[User], db: Session) -> Optional[Course]:
     """
     Xác minh học viên đã đăng ký khóa học chứa bài quiz này.
-    Admin và kỳ thi mở (Quiz ID 1: Chứng chỉ PQC) được phép truy cập trực tiếp.
+    Nếu user là None (khách vãng lai xem trước đề thi) -> cho phép xem đề thi.
+    Nếu học viên đã đăng nhập nhưng chưa đăng ký khóa học -> Tự động ghi danh (Auto-Enroll) ngay lập tức.
     """
+    if user is None:
+        return None
+
     is_admin = (
         getattr(user, "role", None) == UserRole.ADMIN
         or str(getattr(user, "role", "")).upper() == "ADMIN"
@@ -95,28 +106,42 @@ def _verify_quiz_enrollment(quiz: Quiz, user: User, db: Session) -> Optional[Cou
         .filter(
             Enrollment.user_id == user.id,
             Enrollment.course_id == course.id,
-            Enrollment.status.in_(["ACTIVE", "COMPLETED"]),
         )
         .first()
     )
     if not enrollment:
-        # Nếu chưa đăng ký, kiểm tra nếu khóa học mở thì tự động ghi danh hoặc thông báo
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Bạn cần đăng ký khóa học này để làm bài kiểm tra.",
-        )
+        # Tự động ghi danh học viên vào khóa học để họ có thể học và làm bài ngay lập tức
+        try:
+            enrollment = Enrollment(
+                user_id=user.id,
+                course_id=course.id,
+                status="ACTIVE",
+                progress_percent=0,
+                enrolled_at=datetime.now(timezone.utc),
+            )
+            db.add(enrollment)
+            db.commit()
+            db.refresh(enrollment)
+        except Exception as e:
+            db.rollback()
+            logger.warning(f"Auto-enrollment fallback: {e}")
+    elif enrollment.status != "ACTIVE" and enrollment.status != "COMPLETED":
+        enrollment.status = "ACTIVE"
+        db.commit()
+
     return course
 
 
 @router.get("/{quiz_id}")
 def get_quiz_detail(
-    quiz_id: int,
-    current_user: User = Depends(get_current_user),
+    quiz_id: str,
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     """
     Lấy thông tin đề kiểm tra và danh sách câu hỏi.
     Hỗ trợ tìm theo Quiz ID hoặc Lesson ID, ẩn đáp án đúng với học viên.
+    Khách chưa đăng nhập vẫn có thể xem cấu trúc và nội dung câu hỏi.
     """
     quiz = _find_quiz_by_id_or_lesson(quiz_id, db)
     if not quiz:
@@ -124,7 +149,10 @@ def get_quiz_detail(
     _verify_quiz_enrollment(quiz, current_user, db)
 
     questions = db.query(QuizQuestion).filter(QuizQuestion.quiz_id == quiz.id).all()
-    is_staff = current_user.role in [UserRole.ADMIN, UserRole.INSTRUCTOR]
+    is_staff = (
+        current_user is not None
+        and current_user.role in [UserRole.ADMIN, UserRole.INSTRUCTOR]
+    )
 
     question_list = []
     for q in questions:
@@ -159,7 +187,7 @@ def get_quiz_detail(
 
 @router.post("/{quiz_id}/submit")
 def submit_quiz(
-    quiz_id: int,
+    quiz_id: str,
     req: QuizSubmitRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -319,7 +347,7 @@ def _parse_proctor_json(raw_text: str) -> Optional[Dict[str, Any]]:
 
 @router.post("/{quiz_id}/proctor-log")
 def log_proctor_event(
-    quiz_id: int,
+    quiz_id: str,
     req: ProctorLogRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

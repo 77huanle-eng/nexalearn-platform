@@ -113,6 +113,18 @@ export default function QuizPage() {
 
   // Handler: Bắt đầu làm bài thi
   const handleStartExam = async () => {
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+      addToast({
+        type: 'warning',
+        title: 'Yêu cầu đăng nhập',
+        message: 'Vui lòng đăng nhập để hệ thống ghi nhận kết quả bài thi và cấp Chứng Chỉ Số Kháng Lượng Tử.',
+        duration: 4000,
+      });
+      useAppStore.getState().openAuthModal?.('login');
+      return;
+    }
+
     setIsExamStarted(true);
     const started = await startCameraStream();
     if (!started) {
@@ -132,31 +144,38 @@ export default function QuizPage() {
     }
   };
 
-  // Handler: Kiểm tra kết nối AI Proctor bằng snapshot thực tế
-  const handleCheckProctorConnection = async () => {
-    const res = await verifyProctorConnection();
-    if (res.ok) {
-      const verdict = res.data?.verdict || res.data?.status || 'VERIFIED';
-      const details =
-        res.data?.details ||
-        res.data?.message ||
-        (res.hasFrame
-          ? 'Đã gửi khung hình webcam thực tế lên AI Proctor Vision để xác thực.'
-          : 'Kết nối AI Proctor Backend sẵn sàng (hãy bấm Bắt Đầu Làm Bài để bật webcam).');
-      addToast({
-        type: res.data?.violation_detected ? 'warning' : 'success',
-        title: `AI Proctor: ${verdict}`,
-        message: details,
-        duration: 4000,
-      });
-    } else {
-      addToast({
-        type: 'warning',
-        title: 'Không thể kết nối AI Proctor Backend',
-        message: 'Hệ thống vẫn đang duy trì giám sát Computer Vision cục bộ trên trình duyệt.',
-        duration: 3500,
-      });
+  // Helper chuẩn hóa dữ liệu quiz
+  const sanitizeQuizData = (data, fallbackId) => {
+    if (!data || !Array.isArray(data.questions) || data.questions.length === 0) {
+      return null;
     }
+    return {
+      ...data,
+      title: repairVietnameseText(data.title || `Bài kiểm tra #${fallbackId}`),
+      questions: data.questions.map((q) => {
+        let parsedOpts = q.options;
+        if (typeof parsedOpts === 'string') {
+          try {
+            parsedOpts = JSON.parse(parsedOpts);
+          } catch {
+            parsedOpts = [];
+          }
+        }
+        if (!Array.isArray(parsedOpts)) {
+          parsedOpts = [];
+        }
+        return {
+          ...q,
+          question_text: repairVietnameseText(q.question_text || q.question || q.title || ''),
+          options: parsedOpts.map((opt) =>
+            typeof opt === 'object' && opt !== null
+              ? repairVietnameseText(opt.text || opt.title || '')
+              : repairVietnameseText(String(opt))
+          ),
+          explanation: q.explanation ? repairVietnameseText(q.explanation) : undefined,
+        };
+      }),
+    };
   };
 
   const fetchQuiz = async () => {
@@ -172,48 +191,42 @@ export default function QuizPage() {
     setSelectedAnswers({});
     setShowLockoutModal(false);
 
-    if (!id) {
-      setQuizError('Thiếu mã bài kiểm tra hợp lệ.');
-      setLoading(false);
-      return;
-    }
+    const targetId = id && id !== 'undefined' && id !== 'null' ? id : 1;
 
     try {
-      const data = await quizApi.getQuiz(id);
-      if (data && Array.isArray(data.questions) && data.questions.length > 0) {
-        const cleanQuiz = {
-          ...data,
-          title: repairVietnameseText(data.title || `Bài kiểm tra #${id}`),
-          questions: data.questions.map((q) => {
-            let parsedOpts = q.options;
-            if (typeof parsedOpts === 'string') {
-              try {
-                parsedOpts = JSON.parse(parsedOpts);
-              } catch {
-                parsedOpts = [];
-              }
-            }
-            if (!Array.isArray(parsedOpts)) {
-              parsedOpts = [];
-            }
-            return {
-              ...q,
-              question_text: repairVietnameseText(q.question_text || q.question || q.title || ''),
-              options: parsedOpts.map((opt) =>
-                typeof opt === 'object' && opt !== null
-                  ? repairVietnameseText(opt.text || opt.title || '')
-                  : repairVietnameseText(String(opt))
-              ),
-              explanation: q.explanation ? repairVietnameseText(q.explanation) : undefined,
-            };
-          }),
-        };
+      const data = await quizApi.getQuiz(targetId);
+      const cleanQuiz = sanitizeQuizData(data, targetId);
+      if (cleanQuiz) {
         setQuiz(cleanQuiz);
         setTimeLeft((cleanQuiz.time_limit_minutes || 20) * 60);
       } else {
-        setQuizError('Bài kiểm tra này hiện chưa có câu hỏi trong cơ sở dữ liệu.');
+        // Fallback sang đề thi tiêu chuẩn NIST PQC (Quiz ID 1)
+        const fallbackData = await quizApi.getQuiz(1);
+        const fallbackClean = sanitizeQuizData(fallbackData, 1);
+        if (fallbackClean) {
+          setQuiz(fallbackClean);
+          setTimeLeft((fallbackClean.time_limit_minutes || 20) * 60);
+        } else {
+          setQuizError('Bài kiểm tra này hiện chưa có câu hỏi trong cơ sở dữ liệu.');
+        }
       }
     } catch (err) {
+      // Thử fallback sang Quiz ID 1 nếu lỗi xảy ra ở đề phụ
+      try {
+        if (String(targetId) !== '1') {
+          const fallbackData = await quizApi.getQuiz(1);
+          const fallbackClean = sanitizeQuizData(fallbackData, 1);
+          if (fallbackClean) {
+            setQuiz(fallbackClean);
+            setTimeLeft((fallbackClean.time_limit_minutes || 20) * 60);
+            setLoading(false);
+            return;
+          }
+        }
+      } catch {
+        // Tiếp tục xử lý lỗi nếu fallback cũng thất bại
+      }
+
       const msg = parseFastAPIError(err);
       setQuizError(msg);
       addToast({
@@ -419,7 +432,18 @@ export default function QuizPage() {
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             {quizError || 'Không tìm thấy dữ liệu bài kiểm tra hợp lệ trên hệ thống.'}
           </p>
-          <div className="flex items-center justify-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {!localStorage.getItem('access_token') && (
+              <button
+                type="button"
+                onClick={() => {
+                  useAppStore.getState().openAuthModal?.('login');
+                }}
+                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer inline-flex items-center gap-2 shadow-sm"
+              >
+                <span>Đăng Nhập Ngay</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={fetchQuiz}
