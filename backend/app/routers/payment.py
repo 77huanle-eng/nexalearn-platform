@@ -13,8 +13,8 @@ import logging
 import re
 import secrets
 import urllib.request
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Union
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
@@ -22,6 +22,14 @@ from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.plans import (
+    MEMBERSHIP_PLANS,
+    PLAN_ID_PREFIX,
+    is_user_vip_active,
+    parse_plan_token,
+    resolve_combo_courses,
+    serialize_plan_for_client,
+)
 from app.core.realtime import event_hub, record_and_push_notification
 from app.core.security import get_current_user, require_admin
 from app.db.session import get_db
@@ -156,9 +164,10 @@ def _is_wallet_topup(order: Order) -> bool:
     )
 
 
-def _parse_course_ids(raw_ids: Union[str, List[Union[int, str]], None]) -> List[int]:
+def _split_item_tokens(raw_ids: Union[str, List[Union[int, str]], None]) -> Tuple[List[str], List[int]]:
+    """Tách danh sách item thanh toán thành `(plan_ids, course_ids)` hợp lệ."""
     if raw_ids is None:
-        return []
+        return [], []
     tokens: List[str] = []
     if isinstance(raw_ids, list):
         for item in raw_ids:
@@ -166,24 +175,33 @@ def _parse_course_ids(raw_ids: Union[str, List[Union[int, str]], None]) -> List[
     else:
         tokens = [p.strip() for p in str(raw_ids).split(",") if p.strip()]
 
-    parsed: List[int] = []
-    seen = set()
+    plan_ids: List[str] = []
+    seen_plans = set()
+    course_ids: List[int] = []
+    seen_courses = set()
+
     for tok in tokens:
-        if not tok.isdigit():
+        plan_id = parse_plan_token(tok)
+        if plan_id:
+            if plan_id not in seen_plans:
+                seen_plans.add(plan_id)
+                plan_ids.append(plan_id)
+            continue
+        if not tok.isdigit() or int(tok) <= 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Mã khóa học '{tok}' không hợp lệ.",
+                detail=f"Mã khóa học hoặc gói hội viên '{tok}' không hợp lệ.",
             )
         cid = int(tok)
-        if cid <= 0:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Mã khóa học '{tok}' không hợp lệ.",
-            )
-        if cid not in seen:
-            seen.add(cid)
-            parsed.append(cid)
-    return parsed
+        if cid not in seen_courses:
+            seen_courses.add(cid)
+            course_ids.append(cid)
+    return plan_ids, course_ids
+
+
+def _parse_course_ids(raw_ids: Union[str, List[Union[int, str]], None]) -> List[int]:
+    _, cids = _split_item_tokens(raw_ids)
+    return cids
 
 
 def _build_admin_stats_payload(db: Session) -> Dict[str, Any]:
@@ -322,12 +340,46 @@ def _fulfill_paid_order(order: Order, db: Session, paid_amount: int) -> None:
     if not order.user_id or not order.course_id:
         return
 
+    plan_ids, cids = _split_item_tokens(order.course_id)
+    user_rec = db.query(User).filter(User.id == order.user_id).with_for_update().first()
     enrolled_entries = []
-    for raw_cid in str(order.course_id).split(","):
-        cid_str = raw_cid.strip()
-        if not cid_str.isdigit():
+    activated_plans: List[str] = []
+    bonus_tokens_total = 0
+
+    for pid in plan_ids:
+        plan_cfg = MEMBERSHIP_PLANS.get(pid)
+        if not plan_cfg or user_rec is None:
             continue
-        cid = int(cid_str)
+        activated_plans.append(pid)
+        bonus_tokens_total += int(plan_cfg.get("bonus_tokens") or 0)
+        if plan_cfg["kind"] == "SUBSCRIPTION":
+            days = int(plan_cfg.get("duration_days") or 30)
+            base_dt = (
+                user_rec.vip_expires_at
+                if (user_rec.vip_expires_at and user_rec.vip_expires_at > now_dt)
+                else now_dt
+            )
+            user_rec.vip_plan = pid
+            user_rec.vip_expires_at = base_dt + timedelta(days=days)
+        elif plan_cfg["kind"] == "COMBO":
+            for combo_course in resolve_combo_courses(pid, db):
+                enr = CourseService.ensure_enrollment(db, order.user_id, combo_course.id, commit=False)
+                enrolled_entries.append((combo_course, enr))
+                db.add(
+                    LearningActivityEvent(
+                        user_id=order.user_id,
+                        event_type="COURSE_ENROLL",
+                        course_id=combo_course.id,
+                        metadata_json={
+                            "order_code": order.order_code,
+                            "payment_method": order.payment_method,
+                            "combo_plan": pid,
+                        },
+                        created_at=now_dt,
+                    )
+                )
+
+    for cid in cids:
         course = db.query(Course).filter(Course.id == cid).first()
         if course:
             enr = CourseService.ensure_enrollment(db, order.user_id, course.id, commit=False)
@@ -346,21 +398,28 @@ def _fulfill_paid_order(order: Order, db: Session, paid_amount: int) -> None:
             )
             logger.info(f"[Order Fulfillment] Auto-enrolled user #{order.user_id} into course #{course.id}")
 
-    user_rec = db.query(User).filter(User.id == order.user_id).first()
+    if user_rec is not None and bonus_tokens_total > 0:
+        user_rec.ai_tokens = (user_rec.ai_tokens if user_rec.ai_tokens is not None else 0) + bonus_tokens_total
+
     actual_paid = int(paid_amount or order.amount or 0)
     bal_now = user_rec.wallet_balance if user_rec and user_rec.wallet_balance is not None else 0
     tok_now = user_rec.ai_tokens if user_rec and user_rec.ai_tokens is not None else 0
+    tx_type = (
+        "VIP_SUBSCRIPTION"
+        if any(MEMBERSHIP_PLANS.get(p, {}).get("kind") == "SUBSCRIPTION" for p in activated_plans)
+        else ("COMBO_PURCHASE" if activated_plans else "COURSE_PURCHASE")
+    )
 
     db.add(
         WalletTransaction(
             user_id=order.user_id,
-            tx_type="COURSE_PURCHASE",
+            tx_type=tx_type,
             amount_vnd=-actual_paid,
-            tokens_delta=0,
+            tokens_delta=bonus_tokens_total,
             balance_after=bal_now,
             tokens_after=tok_now,
             reference_code=order.order_code,
-            description=f"Thanh toán VietQR khóa học ({order.course_title or order.order_code})",
+            description=f"Thanh toán VietQR ({order.course_title or order.order_code})",
             status="COMPLETED",
             created_at=now_dt,
         )
@@ -372,6 +431,7 @@ def _fulfill_paid_order(order: Order, db: Session, paid_amount: int) -> None:
             details={
                 "order_code": order.order_code,
                 "course_id": order.course_id,
+                "activated_plans": activated_plans,
                 "amount_vnd": actual_paid,
                 "enrolled_course_ids": [c.id for c, _ in enrolled_entries],
             },
@@ -379,11 +439,16 @@ def _fulfill_paid_order(order: Order, db: Session, paid_amount: int) -> None:
     )
     db.commit()
 
+    notif_title = (
+        "Kích hoạt Hội viên VIP / Combo thành công"
+        if activated_plans
+        else "Thanh toán khóa học thành công"
+    )
     record_and_push_notification(
         db,
         user_id=order.user_id,
-        title="Thanh toán khóa học thành công",
-        message=f"Đơn hàng {order.order_code} ({actual_paid:,} ₫) đã thanh toán và mở khóa học cho bạn.",
+        title=notif_title,
+        message=f"Đơn hàng {order.order_code} ({actual_paid:,} ₫) đã thanh toán và kích hoạt quyền học cho bạn.",
         notif_type="PAYMENT",
         link="/profile",
         commit=True,
@@ -397,10 +462,23 @@ def _fulfill_paid_order(order: Order, db: Session, paid_amount: int) -> None:
             "wallet_balance": bal_now,
             "ai_tokens": tok_now,
             "delta_vnd": 0,
-            "tx_type": "COURSE_PURCHASE",
+            "tokens_delta": bonus_tokens_total,
+            "tx_type": tx_type,
             "reference_code": order.order_code,
         },
     )
+    if user_rec is not None and activated_plans:
+        event_hub.publish_user_sync(
+            order.user_id,
+            "VIP_UPDATED",
+            {
+                "user_id": order.user_id,
+                "is_vip": is_user_vip_active(user_rec),
+                "vip_plan": user_rec.vip_plan,
+                "vip_expires_at": user_rec.vip_expires_at.isoformat() if user_rec.vip_expires_at else None,
+                "activated_plans": activated_plans,
+            },
+        )
     event_hub.publish_user_sync(
         order.user_id,
         "ORDER_PAID",
@@ -530,6 +608,17 @@ class SepayWebhookPayload(BaseModel):
 # ROUTE HANDLERS
 # =========================================================================
 
+@router.get("/plans", summary="Danh sách gói Hội viên VIP & Combo khóa học")
+def list_membership_plans(db: Session = Depends(get_db)):
+    """Trả về toàn bộ các gói Hội viên VIP tháng/năm và Combo khóa học tiết kiệm."""
+    plans = [
+        serialized
+        for pid in MEMBERSHIP_PLANS
+        if (serialized := serialize_plan_for_client(pid, db)) is not None
+    ]
+    return {"success": True, "plans": plans}
+
+
 @router.post("/create-order", summary="Tạo đơn hàng thanh toán VietQR")
 def create_payment_order(
     payload: CreateOrderRequest,
@@ -555,25 +644,30 @@ def create_payment_order(
         resolved_course_id = raw_cid or "WALLET_TOPUP"
         resolved_title = payload.course_title or "Nạp tiền Ví Học Viên VietQR Napas 24/7"
     else:
-        cids = _parse_course_ids(raw_cid)
-        if not cids:
+        plan_ids, cids = _split_item_tokens(raw_cid)
+        if not plan_ids and not cids:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Danh sách course_id không hợp lệ.",
-            )
-        courses = db.query(Course).filter(Course.id.in_(cids)).all()
-        course_by_id = {c.id: c for c in courses}
-        missing = [cid for cid in cids if cid not in course_by_id]
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Không tìm thấy khóa học: {missing}",
+                detail="Danh sách khóa học hoặc gói hội viên không hợp lệ.",
             )
 
-        db_total = sum(
+        course_by_id: Dict[int, Course] = {}
+        if cids:
+            courses = db.query(Course).filter(Course.id.in_(cids)).all()
+            course_by_id = {c.id: c for c in courses}
+            missing = [cid for cid in cids if cid not in course_by_id]
+            if missing:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Không tìm thấy khóa học: {missing}",
+                )
+
+        plan_total = sum(int(MEMBERSHIP_PLANS[pid]["price"]) for pid in plan_ids)
+        course_total = sum(
             0 if bool(course_by_id[cid].is_free) else int(course_by_id[cid].price or 0)
             for cid in cids
         )
+        db_total = plan_total + course_total
         if db_total < 1000:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -582,14 +676,18 @@ def create_payment_order(
         if payload.amount is not None and int(payload.amount) != db_total:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Số tiền đơn hàng ({payload.amount:,} ₫) không khớp với tổng giá khóa học ({db_total:,} ₫).",
+                detail=f"Số tiền đơn hàng ({payload.amount:,} ₫) không khớp với tổng giá ({db_total:,} ₫).",
             )
 
         resolved_amount = db_total
-        resolved_course_id = ",".join(str(cid) for cid in cids)
-        default_titles = ", ".join(course_by_id[cid].title for cid in cids)[:250]
+        item_tokens = [f"{PLAN_ID_PREFIX}{pid}" for pid in plan_ids] + [str(cid) for cid in cids]
+        resolved_course_id = ",".join(item_tokens)
+        title_parts = [MEMBERSHIP_PLANS[pid]["name"] for pid in plan_ids] + [
+            course_by_id[cid].title for cid in cids
+        ]
+        default_titles = ", ".join(title_parts)[:250]
         if payload.course_title and payload.course_title != "Thanh toán khóa học NexaLearn":
-            resolved_title = payload.course_title
+            resolved_title = payload.course_title[:250]
         else:
             resolved_title = default_titles or "Thanh toán khóa học NexaLearn"
 
@@ -961,7 +1059,7 @@ def list_wallet_transactions(
     }
 
 
-@router.post("/pay-with-wallet", summary="Thanh toán khóa học trực tiếp bằng số dư ví")
+@router.post("/pay-with-wallet", summary="Thanh toán khóa học hoặc gói VIP/Combo bằng số dư ví")
 def pay_with_wallet(
     payload: PayWithWalletRequest,
     current_user: User = Depends(get_current_user),
@@ -969,28 +1067,34 @@ def pay_with_wallet(
 ):
     """
     Kiểm tra nguyên tử `User.wallet_balance >= total`, trừ tiền ví, tạo Order `PAID` (`NXLW-...`),
-    ghi danh khóa học, lưu `WalletTransaction`, `LearningActivityEvent`, `AuditLog`, thông báo và phát realtime events.
+    kích hoạt gói VIP / Combo hoặc ghi danh khóa học, lưu `WalletTransaction`, `AuditLog` và phát realtime events.
     """
     raw_input = payload.course_ids if payload.course_ids is not None else payload.course_id
-    cids = _parse_course_ids(raw_input)
-    if not cids:
+    plan_ids, cids = _split_item_tokens(raw_input)
+    if not plan_ids and not cids:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cần truyền `course_ids` hoặc `course_id` hợp lệ.",
         )
 
-    courses = db.query(Course).filter(Course.id.in_(cids)).all()
-    course_by_id = {c.id: c for c in courses}
-    missing = [cid for cid in cids if cid not in course_by_id]
-    if missing:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không tìm thấy khóa học: {missing}",
-        )
+    ordered_courses: List[Course] = []
+    if cids:
+        courses = db.query(Course).filter(Course.id.in_(cids)).all()
+        course_by_id = {c.id: c for c in courses}
+        missing = [cid for cid in cids if cid not in course_by_id]
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Không tìm thấy khóa học: {missing}",
+            )
+        ordered_courses = [course_by_id[cid] for cid in cids]
 
-    ordered_courses = [course_by_id[cid] for cid in cids]
-    total = sum(0 if bool(c.is_free) else int(c.price or 0) for c in ordered_courses)
-    course_titles = ", ".join(c.title for c in ordered_courses)[:250]
+    plan_total = sum(int(MEMBERSHIP_PLANS[pid]["price"]) for pid in plan_ids)
+    course_total = sum(0 if bool(c.is_free) else int(c.price or 0) for c in ordered_courses)
+    total = plan_total + course_total
+    title_parts = [MEMBERSHIP_PLANS[pid]["name"] for pid in plan_ids] + [c.title for c in ordered_courses]
+    item_titles = ", ".join(title_parts)[:250]
+    item_tokens = [f"{PLAN_ID_PREFIX}{pid}" for pid in plan_ids] + [str(cid) for cid in cids]
 
     locked_user = db.query(User).filter(User.id == current_user.id).with_for_update().first()
     if not locked_user:
@@ -1005,7 +1109,6 @@ def pay_with_wallet(
 
     new_bal = current_bal - total
     locked_user.wallet_balance = new_bal
-    tokens_now = locked_user.ai_tokens if locked_user.ai_tokens is not None else 0
 
     order_code = f"NXLW-{secrets.token_hex(5).upper()}"
     while db.query(Order.id).filter(Order.order_code == order_code).first() is not None:
@@ -1019,8 +1122,8 @@ def pay_with_wallet(
         user_id=locked_user.id,
         user_email=locked_user.email,
         user_name=locked_user.full_name,
-        course_id=",".join(str(cid) for cid in cids),
-        course_title=course_titles,
+        course_id=",".join(item_tokens),
+        course_title=item_titles,
         amount=total,
         currency="VND",
         status=OrderStatus.PAID,
@@ -1032,6 +1135,33 @@ def pay_with_wallet(
     db.add(new_order)
 
     enrolled_list = []
+    bonus_tokens_total = 0
+    for pid in plan_ids:
+        plan_cfg = MEMBERSHIP_PLANS[pid]
+        bonus_tokens_total += int(plan_cfg.get("bonus_tokens") or 0)
+        if plan_cfg["kind"] == "SUBSCRIPTION":
+            days = int(plan_cfg.get("duration_days") or 30)
+            base_dt = (
+                locked_user.vip_expires_at
+                if (locked_user.vip_expires_at and locked_user.vip_expires_at > now_dt)
+                else now_dt
+            )
+            locked_user.vip_plan = pid
+            locked_user.vip_expires_at = base_dt + timedelta(days=days)
+        elif plan_cfg["kind"] == "COMBO":
+            for combo_course in resolve_combo_courses(pid, db):
+                enr = CourseService.ensure_enrollment(db, locked_user.id, combo_course.id, commit=False)
+                enrolled_list.append((combo_course, enr))
+                db.add(
+                    LearningActivityEvent(
+                        user_id=locked_user.id,
+                        event_type="COURSE_ENROLL",
+                        course_id=combo_course.id,
+                        metadata_json={"order_code": order_code, "payment_method": "WALLET", "combo_plan": pid},
+                        created_at=now_dt,
+                    )
+                )
+
     for c in ordered_courses:
         enr = CourseService.ensure_enrollment(db, locked_user.id, c.id, commit=False)
         enrolled_list.append((c, enr))
@@ -1045,16 +1175,24 @@ def pay_with_wallet(
             )
         )
 
+    tokens_now = (locked_user.ai_tokens if locked_user.ai_tokens is not None else 0) + bonus_tokens_total
+    locked_user.ai_tokens = tokens_now
+    tx_type = (
+        "VIP_SUBSCRIPTION"
+        if any(MEMBERSHIP_PLANS[p]["kind"] == "SUBSCRIPTION" for p in plan_ids)
+        else ("COMBO_PURCHASE" if plan_ids else "COURSE_PURCHASE")
+    )
+
     db.add(
         WalletTransaction(
             user_id=locked_user.id,
-            tx_type="COURSE_PURCHASE",
+            tx_type=tx_type,
             amount_vnd=-total,
-            tokens_delta=0,
+            tokens_delta=bonus_tokens_total,
             balance_after=new_bal,
             tokens_after=tokens_now,
             reference_code=order_code,
-            description=f"Thanh toán bằng ví cho {len(ordered_courses)} khóa học: {course_titles}",
+            description=f"Thanh toán bằng ví: {item_titles}",
             status="COMPLETED",
             created_at=now_dt,
         )
@@ -1065,6 +1203,7 @@ def pay_with_wallet(
             action="PAY_WITH_WALLET",
             details={
                 "order_code": order_code,
+                "plan_ids": plan_ids,
                 "course_ids": cids,
                 "total_vnd": total,
                 "balance_after": new_bal,
@@ -1078,8 +1217,8 @@ def pay_with_wallet(
     record_and_push_notification(
         db,
         user_id=locked_user.id,
-        title="Thanh toán khóa học thành công",
-        message=f"Đã thanh toán {total:,} ₫ bằng ví cho {len(ordered_courses)} khóa học ({order_code}).",
+        title="Kích hoạt Hội viên VIP / Combo thành công" if plan_ids else "Thanh toán khóa học thành công",
+        message=f"Đã thanh toán {total:,} ₫ bằng ví cho: {item_titles} ({order_code}).",
         notif_type="PAYMENT",
         link="/profile",
         commit=True,
@@ -1093,10 +1232,23 @@ def pay_with_wallet(
             "wallet_balance": new_bal,
             "ai_tokens": tokens_now,
             "delta_vnd": -total,
-            "tx_type": "COURSE_PURCHASE",
+            "tokens_delta": bonus_tokens_total,
+            "tx_type": tx_type,
             "reference_code": order_code,
         },
     )
+    if plan_ids:
+        event_hub.publish_user_sync(
+            locked_user.id,
+            "VIP_UPDATED",
+            {
+                "user_id": locked_user.id,
+                "is_vip": is_user_vip_active(locked_user),
+                "vip_plan": locked_user.vip_plan,
+                "vip_expires_at": locked_user.vip_expires_at.isoformat() if locked_user.vip_expires_at else None,
+                "activated_plans": plan_ids,
+            },
+        )
     event_hub.publish_user_sync(
         locked_user.id,
         "ORDER_PAID",
@@ -1107,8 +1259,9 @@ def pay_with_wallet(
             "status": "PAID",
             "payment_method": "WALLET",
             "course_ids": cids,
+            "plan_ids": plan_ids,
             "course_id": new_order.course_id,
-            "course_title": course_titles,
+            "course_title": item_titles,
             "is_topup": False,
             "paid_at": paid_at_iso,
         },
@@ -1133,11 +1286,11 @@ def pay_with_wallet(
             "user_id": locked_user.id,
             "user_email": locked_user.email,
             "course_id": new_order.course_id,
-            "course_title": course_titles,
+            "course_title": item_titles,
             "amount": total,
             "status": "PAID",
             "payment_method": "WALLET",
-            "tx_type": "COURSE_PURCHASE",
+            "tx_type": tx_type,
             "paid_at": paid_at_iso,
         },
     )
@@ -1149,7 +1302,11 @@ def pay_with_wallet(
         "amount": total,
         "wallet_balance": new_bal,
         "ai_tokens": tokens_now,
-        "enrolled_course_ids": cids,
+        "is_vip": is_user_vip_active(locked_user),
+        "vip_plan": locked_user.vip_plan,
+        "vip_expires_at": locked_user.vip_expires_at.isoformat() if locked_user.vip_expires_at else None,
+        "activated_plans": plan_ids,
+        "enrolled_course_ids": [c.id for c, _ in enrolled_list],
         "status": "PAID",
         "paid_at": paid_at_iso,
         "message": f"Thanh toán thành công {total:,} ₫ bằng ví!",

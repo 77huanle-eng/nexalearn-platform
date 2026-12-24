@@ -10,7 +10,11 @@ import { realtimeClient } from '../api/streamClient';
 import { useTranslation } from '../i18n/I18nContext';
 import AgentCurriculumModal from '../components/AgentCurriculumModal';
 import MobileQuickShortcuts from '../components/MobileQuickShortcuts';
+import MembershipPlansSection from '../components/MembershipPlansSection';
 import { SkeletonLoader } from '../components/CommonUI';
+import {
+  Crown,
+} from 'lucide-react';
 import {
   Star,
   Clock,
@@ -340,8 +344,8 @@ export default function CatalogPage() {
       return;
     }
 
-    // Nếu là khóa học trả phí: Điều hướng học viên sang trang thanh toán Checkout
-    if (!course.is_free) {
+    // Nếu là khóa học trả phí và chưa có gói VIP: Điều hướng học viên sang trang thanh toán Checkout
+    if (!course.is_free && !course.vip_unlocked && Number(course.price || 0) > 0) {
       navigate('/checkout', {
         state: {
           course: {
@@ -533,6 +537,9 @@ export default function CatalogPage() {
           </div>
         </div>
       </div>
+
+      {/* ==================== 1B. GÓI HỘI VIÊN VIP & COMBO TIẾT KIỆM ==================== */}
+      <MembershipPlansSection />
 
       {/* ==================== 2. CATEGORY PILLS & SORT DROPDOWN ==================== */}
       <div id="courses-grid" className="scroll-mt-24 space-y-4">
@@ -753,8 +760,13 @@ export default function CatalogPage() {
                       {instructor}
                     </div>
 
-                    {/* Badges: AI Course / Free / Paid */}
-                    {course.is_free ? (
+                    {/* Badges: VIP / AI Course / Free / Paid */}
+                    {course.vip_unlocked && !isEnrolled ? (
+                      <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black uppercase tracking-wider z-10 shadow-sm flex items-center gap-1">
+                        <Crown className="w-3 h-3 text-white" />
+                        <span>VIP All-Access</span>
+                      </div>
+                    ) : course.is_free ? (
                       <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-emerald-600/90 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider z-10 shadow-sm flex items-center gap-1">
                         <CheckCircle className="w-3 h-3 text-white" />
                         <span>Miễn Phí</span>
@@ -862,6 +874,15 @@ export default function CatalogPage() {
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
                       <span>{t('continueLearning')}</span>
+                    </button>
+                  ) : course.vip_unlocked ? (
+                    <button
+                      onClick={(e) => handleEnrollOrCheckout(e, course)}
+                      disabled={enrollingId === course.id}
+                      className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-md shadow-amber-500/25"
+                    >
+                      <Crown className="w-3.5 h-3.5" />
+                      <span>{enrollingId === course.id ? 'Đang mở khóa...' : 'Mở Khóa Bằng VIP (0 ₫)'}</span>
                     </button>
                   ) : course.is_free ? (
                     <button

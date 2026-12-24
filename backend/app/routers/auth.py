@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 logger = logging.getLogger(__name__)
 
 from app.core.config import settings
+from app.core.plans import MEMBERSHIP_PLANS, is_user_vip_active
 from app.core.realtime import event_hub, record_and_push_notification
 from app.core.security import (
     create_access_token,
@@ -567,6 +568,11 @@ def _build_full_profile(user: User, db: Session) -> dict:
         if not os.path.isfile(local_path):
             resolved_avatar_url = None
 
+    vip_active = is_user_vip_active(user)
+    vip_plan_code = getattr(user, "vip_plan", None) if vip_active else None
+    vip_expires_dt = getattr(user, "vip_expires_at", None)
+    vip_plan_name = MEMBERSHIP_PLANS.get(vip_plan_code, {}).get("name") if vip_plan_code else None
+
     return {
         "id": user.id,
         "email": user.email,
@@ -576,6 +582,10 @@ def _build_full_profile(user: User, db: Session) -> dict:
         "used_quota": user.used_quota,
         "wallet_balance": wallet_balance,
         "ai_tokens": ai_tokens,
+        "is_vip": vip_active,
+        "vip_plan": vip_plan_code,
+        "vip_plan_name": vip_plan_name,
+        "vip_expires_at": vip_expires_dt.isoformat() if vip_expires_dt else None,
         "is_active": user.is_active,
         "totp_enabled": totp_enabled,
         "timezone": user_timezone,

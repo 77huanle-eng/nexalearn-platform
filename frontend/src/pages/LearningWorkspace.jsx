@@ -53,8 +53,10 @@ export default function LearningWorkspace() {
     aiTokens = 500,
   } = useAppStore();
 
+  const playerContainerRef = useRef(null);
   const videoRef = useRef(null);
   const audioRef = useRef(null);
+  const topMaskTimerRef = useRef(null);
   const youtubeIframeRef = useRef(null);
   const transcriptContainerRef = useRef(null);
   const transcriptItemRefs = useRef({});
@@ -77,6 +79,9 @@ export default function LearningWorkspace() {
   const [resolvedQuizId, setResolvedQuizId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasStartedPlayback, setHasStartedPlayback] = useState(false);
+  const [showTopMask, setShowTopMask] = useState(false);
+  const [isPlayerHovered, setIsPlayerHovered] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
@@ -183,7 +188,10 @@ export default function LearningWorkspace() {
       if (m) base = `https://www.youtube.com/embed/${m[1]}`;
     }
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    return `${base}?enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+    return (
+      `${base}?enablejsapi=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3` +
+      `&disablekb=1&fs=0&playsinline=1&cc_load_policy=0&origin=${encodeURIComponent(origin)}`
+    );
   }, [videoData, videoSourceUrl]);
 
   // Kiểm tra khóa học có phải dành cho lập trình viên / công nghệ thông tin hay không
@@ -1079,10 +1087,17 @@ export default function LearningWorkspace() {
                 },
                 onStateChange: (ev) => {
                   // 1: PLAYING, 2: PAUSED, 0: ENDED
-                  if (ev.data === 1) setIsPlaying(true);
-                  else if (ev.data === 2) setIsPlaying(false);
-                  else if (ev.data === 0) {
+                  if (ev.data === 1) {
+                    setIsPlaying(true);
+                    setHasStartedPlayback(true);
+                    setShowTopMask(true);
+                    if (topMaskTimerRef.current) clearTimeout(topMaskTimerRef.current);
+                    topMaskTimerRef.current = setTimeout(() => setShowTopMask(false), 3800);
+                  } else if (ev.data === 2) {
                     setIsPlaying(false);
+                  } else if (ev.data === 0) {
+                    setIsPlaying(false);
+                    setHasStartedPlayback(false);
                     handleLessonCompleted(durationRef.current || 600, true);
                   }
                 },
@@ -1214,16 +1229,28 @@ export default function LearningWorkspace() {
     const pos = videoRef.current ? videoRef.current.currentTime : currentTime;
     if (isYouTubeVideo) {
       if (isPlaying) {
-        youtubeIframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
-          '*'
-        );
+        if (ytPlayerRef.current?.pauseVideo) {
+          ytPlayerRef.current.pauseVideo();
+        } else {
+          youtubeIframeRef.current?.contentWindow?.postMessage(
+            JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
+            '*'
+          );
+        }
         setIsPlaying(false);
       } else {
-        youtubeIframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-          '*'
-        );
+        setHasStartedPlayback(true);
+        setShowTopMask(true);
+        if (topMaskTimerRef.current) clearTimeout(topMaskTimerRef.current);
+        topMaskTimerRef.current = setTimeout(() => setShowTopMask(false), 3800);
+        if (ytPlayerRef.current?.playVideo) {
+          ytPlayerRef.current.playVideo();
+        } else {
+          youtubeIframeRef.current?.contentWindow?.postMessage(
+            JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
+            '*'
+          );
+        }
         setIsPlaying(true);
       }
       sendWatchPartyPlayback(nextPlayState ? 'play' : 'pause', pos);
@@ -1234,16 +1261,41 @@ export default function LearningWorkspace() {
       videoRef.current.pause();
       setIsPlaying(false);
     } else {
+      setHasStartedPlayback(true);
       videoRef.current.play();
       setIsPlaying(true);
     }
     sendWatchPartyPlayback(nextPlayState ? 'play' : 'pause', pos);
   };
 
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (playerContainerRef.current?.requestFullscreen) {
+        await playerContainerRef.current.requestFullscreen();
+      } else {
+        await videoRef.current?.requestFullscreen?.();
+      }
+    } catch {}
+  };
+
   const handleVolumeChange = (newVol) => {
     const clamped = Math.max(0, Math.min(1, newVol));
     setVolume(clamped);
-    if (videoRef.current) {
+    if (isYouTubeVideo) {
+      const pctVol = Math.round(clamped * 100);
+      if (ytPlayerRef.current?.setVolume) {
+        ytPlayerRef.current.setVolume(pctVol);
+        if (clamped === 0) ytPlayerRef.current.mute?.();
+        else ytPlayerRef.current.unMute?.();
+      } else {
+        youtubeIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'setVolume', args: [pctVol] }),
+          '*'
+        );
+      }
+    } else if (videoRef.current) {
       videoRef.current.volume = clamped;
       videoRef.current.muted = clamped === 0;
     }
@@ -1252,18 +1304,12 @@ export default function LearningWorkspace() {
   };
 
   const toggleMute = () => {
-    if (!videoRef.current) return;
     if (isMuted || volume === 0) {
       const restored = prevVolume > 0 ? prevVolume : 0.85;
-      videoRef.current.muted = false;
-      videoRef.current.volume = restored;
-      setVolume(restored);
-      setIsMuted(false);
+      handleVolumeChange(restored);
     } else {
       setPrevVolume(volume);
-      videoRef.current.muted = true;
-      setVolume(0);
-      setIsMuted(true);
+      handleVolumeChange(0);
     }
   };
 
@@ -1293,6 +1339,20 @@ export default function LearningWorkspace() {
     setQuality(qual);
     setShowSettingsMenu(false);
 
+    if (isYouTubeVideo) {
+      const ytQualMap = {
+        '1080p': 'hd1080',
+        '720p': 'hd720',
+        '480p': 'large',
+        '360p': 'medium',
+        Auto: 'default',
+      };
+      try {
+        ytPlayerRef.current?.setPlaybackQuality?.(ytQualMap[qual] || 'default');
+      } catch {}
+      setTimeout(() => setIsSwitchingQuality(false), 350);
+    }
+
     const metaLabel =
       qual === '1080p'
         ? '1920x1080 FHD • 4.8 Mbps'
@@ -1314,7 +1374,16 @@ export default function LearningWorkspace() {
 
   const handleSpeedSelect = (speed) => {
     setPlaybackSpeed(speed);
-    if (videoRef.current) {
+    if (isYouTubeVideo) {
+      if (ytPlayerRef.current?.setPlaybackRate) {
+        ytPlayerRef.current.setPlaybackRate(speed);
+      } else {
+        youtubeIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [speed] }),
+          '*'
+        );
+      }
+    } else if (videoRef.current) {
       videoRef.current.playbackRate = speed;
     }
     setShowSettingsMenu(false);
@@ -1364,7 +1433,7 @@ export default function LearningWorkspace() {
         handleVolumeChange(volume - 0.05);
       } else if (e.code === 'KeyF') {
         e.preventDefault();
-        videoRef.current?.requestFullscreen?.();
+        toggleFullscreen();
       }
     };
 
@@ -1746,18 +1815,6 @@ export default function LearningWorkspace() {
             </button>
           )}
 
-          {videoData?.videoUrl && (videoData.videoUrl.includes('youtube.com') || videoData.videoUrl.includes('youtu.be')) && (
-            <a
-              href={videoData.videoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-2 rounded-lg bg-red-600/10 hover:bg-red-600/20 text-red-600 dark:text-red-400 border border-red-500/20 text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-              title="Xem video bài giảng gốc trên YouTube"
-            >
-              <span>YouTube ↗</span>
-            </a>
-          )}
-
           <button
             onClick={() => {
               if (resolvedQuizId) {
@@ -1783,24 +1840,46 @@ export default function LearningWorkspace() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Columns */}
         <div className="lg:col-span-2 space-y-6">
-          {/* A. HTTP 206 VIDEO PLAYER */}
-          <div className="relative rounded-2xl overflow-hidden bg-black shadow-2xl border border-slate-900">
-            {/* Live Quality Watermark Badge (Top-Right - hidden on mobile so it doesn't cover YouTube title) */}
-            <div className="hidden sm:flex absolute top-3.5 right-3.5 z-20 items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono text-white select-none pointer-events-none transition-all shadow-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-bold text-blue-300 uppercase">{quality}</span>
-              <span className="opacity-40">|</span>
-              <span className="opacity-80">
-                {quality === '1080p'
-                  ? '1080p FHD • 4.8 Mbps'
-                  : quality === '720p'
-                    ? '720p HD • 2.5 Mbps'
-                    : quality === '480p'
-                      ? '480p SD • 1.5 Mbps'
-                      : quality === '360p'
-                        ? '360p • 1.0 Mbps'
-                        : 'Auto Adaptive'}
-              </span>
+          {/* A. NEXALEARN INTERNAL VIDEO PLAYER (HTTP 206 MP4 & MASKED CHROMELESS STREAM) */}
+          <div
+            ref={playerContainerRef}
+            onMouseEnter={() => setIsPlayerHovered(true)}
+            onMouseLeave={() => setIsPlayerHovered(false)}
+            onContextMenu={(e) => e.preventDefault()}
+            className="relative rounded-2xl overflow-hidden bg-black shadow-2xl border border-slate-900 select-none group"
+          >
+            {/* Top Branded Title & Live Quality Bar (solidly masks brief third-party top bar on start/hover) */}
+            <div
+              className={`absolute top-0 inset-x-0 z-20 px-4 pt-3 pb-6 bg-gradient-to-b from-black via-black/90 to-transparent flex items-center justify-between gap-3 pointer-events-none transition-opacity duration-300 ${
+                !isPlaying || showTopMask || isPlayerHovered ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FF6A00] text-white text-[10px] font-black uppercase tracking-wider shrink-0">
+                  <Sparkles className="w-3 h-3" />
+                  <span>NexaLearn</span>
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-white truncate">
+                  {videoData?.title || `Bài học #${lessonId}`}
+                </span>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono text-white shadow-md shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-bold text-blue-300 uppercase">{quality}</span>
+                <span className="opacity-40">|</span>
+                <span className="opacity-80">
+                  {quality === '1080p'
+                    ? '1080p FHD • 4.8 Mbps'
+                    : quality === '720p'
+                      ? '720p HD • 2.5 Mbps'
+                      : quality === '480p'
+                        ? '480p SD • 1.5 Mbps'
+                        : quality === '360p'
+                          ? '360p • 1.0 Mbps'
+                          : 'Auto Adaptive'}
+                </span>
+              </div>
             </div>
 
             {/* Switching Quality Loading Overlay */}
@@ -1814,7 +1893,7 @@ export default function LearningWorkspace() {
             )}
 
             {isYouTubeVideo ? (
-              <div className="w-full aspect-video bg-black flex items-center justify-center">
+              <div className="w-full aspect-video bg-black flex items-center justify-center relative">
                 <iframe
                   id="youtube-player-iframe"
                   ref={youtubeIframeRef}
@@ -1827,10 +1906,9 @@ export default function LearningWorkspace() {
                     }
                   }}
                   src={youtubeEmbedSrc}
-                  title={videoData?.title || 'Video Bài Giảng YouTube'}
-                  className="w-full h-full aspect-video border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
+                  title={videoData?.title || 'Video Bài Giảng NexaLearn'}
+                  className="w-full h-full aspect-video border-0 pointer-events-none"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 />
               </div>
             ) : videoSourceUrl ? (
@@ -1909,21 +1987,67 @@ export default function LearningWorkspace() {
               </div>
             )}
 
-            {/* Custom Bottom Video Controls Bar (Only for Native HTTP 206 MP4 Stream) */}
-            {!isYouTubeVideo && videoSourceUrl && (
-              <div className="absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex flex-col gap-2 text-white text-xs select-none">
+            {/* Transparent Click / Double-Click Shield over Player */}
+            {(isYouTubeVideo || videoSourceUrl) && (
+              <div
+                onClick={togglePlay}
+                onDoubleClick={toggleFullscreen}
+                className="absolute inset-0 z-10 cursor-pointer"
+              />
+            )}
+
+            {/* Branded Pause / Initial Poster Curtain (100% covers third-party pause overlays & "More videos") */}
+            {(isYouTubeVideo || videoSourceUrl) && !isPlaying && (
+              <div
+                onClick={togglePlay}
+                className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#090F1E] cursor-pointer transition-opacity"
+              >
+                <div className="flex flex-col items-center text-center px-6 space-y-3 max-w-lg">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePlay();
+                    }}
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-r from-[#FF6A00] to-orange-500 hover:scale-105 active:scale-95 transition-transform flex items-center justify-center shadow-2xl shadow-orange-500/40 cursor-pointer"
+                    aria-label="Phát bài giảng"
+                  >
+                    <Play className="w-7 h-7 sm:w-9 sm:h-9 text-white fill-white ml-1" />
+                  </button>
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-orange-400">
+                      {hasStartedPlayback ? 'Đang tạm dừng' : 'Trình phát bài giảng nội bộ NexaLearn'}
+                    </div>
+                    <div className="text-sm sm:text-base font-extrabold text-white line-clamp-2">
+                      {videoData?.title || `Bài học #${lessonId}`}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Custom Bottom Video Controls Bar (Unified for HTTP 206 MP4 & Masked Chromeless Stream) */}
+            {(isYouTubeVideo || videoSourceUrl) && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`absolute bottom-0 inset-x-0 z-30 pt-7 pb-3 px-3.5 bg-gradient-to-t from-black via-black/95 to-transparent flex flex-col gap-2 text-white text-xs select-none transition-opacity duration-200 ${
+                  !isPlaying || isPlayerHovered || showSettingsMenu ? 'opacity-100' : 'opacity-90'
+                }`}
+              >
                 {/* Progress Slider (Scrubber) */}
                 <div
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                    if (videoRef.current) {
-                      const dur = duration || videoRef.current.duration || 600;
-                      const nextTime = ratio * dur;
+                    const dur = duration || videoRef.current?.duration || 600;
+                    const nextTime = ratio * dur;
+                    setCurrentTime(nextTime);
+                    if (isYouTubeVideo) {
+                      seekYouTube(nextTime, isPlaying);
+                    } else if (videoRef.current) {
                       videoRef.current.currentTime = nextTime;
-                      setCurrentTime(nextTime);
-                      sendWatchPartyPlayback('seek', nextTime);
                     }
+                    sendWatchPartyPlayback('seek', nextTime);
                   }}
                   className="group/scrubber w-full h-1.5 hover:h-2.5 rounded-full bg-white/20 transition-all cursor-pointer relative overflow-hidden"
                 >
@@ -2107,18 +2231,20 @@ export default function LearningWorkspace() {
                       )}
                     </div>
 
-                    {/* Picture in Picture */}
-                    <button
-                      onClick={togglePiP}
-                      className="p-1.5 rounded-full hover:bg-white/20 transition cursor-pointer text-slate-300 hover:text-white"
-                      title="Chế độ hình trong hình (Picture-in-Picture)"
-                    >
-                      <Tv className="w-4 h-4" />
-                    </button>
+                    {/* Picture in Picture (Native MP4 Stream) */}
+                    {!isYouTubeVideo && (
+                      <button
+                        onClick={togglePiP}
+                        className="p-1.5 rounded-full hover:bg-white/20 transition cursor-pointer text-slate-300 hover:text-white"
+                        title="Chế độ hình trong hình (Picture-in-Picture)"
+                      >
+                        <Tv className="w-4 h-4" />
+                      </button>
+                    )}
 
                     {/* Fullscreen */}
                     <button
-                      onClick={() => videoRef.current?.requestFullscreen?.()}
+                      onClick={toggleFullscreen}
                       className="p-1.5 rounded-full hover:bg-white/20 transition cursor-pointer"
                       title="Toàn màn hình (F)"
                     >

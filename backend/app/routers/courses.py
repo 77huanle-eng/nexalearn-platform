@@ -6,6 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.plans import (
+    get_course_preview_lessons,
+    is_user_vip_active,
+    resolve_video_url_meta,
+)
 from app.core.realtime import event_hub, record_and_push_notification
 from app.core.security import get_current_user, get_optional_current_user
 from app.db.session import get_db
@@ -113,6 +118,7 @@ def list_courses(
             user_enrolled_map = {int(e.course_id): e for e in user_enrollments}
 
     result = []
+    vip_active = is_user_vip_active(current_user)
     for c in courses:
         real_count = enrollment_counts.get(int(c.id), 0)
         metrics = _compute_course_metrics(c, real_count)
@@ -177,6 +183,8 @@ def list_courses(
             "is_ai_course": bool(getattr(c, "is_ai_course", False)),
             "token_cost_per_query": getattr(c, "token_cost_per_query", 0) if getattr(c, "token_cost_per_query", None) is not None else 0,
             "is_enrolled": is_enrolled,
+            "vip_unlocked": vip_active,
+            "has_access": bool(is_enrolled or getattr(c, "is_free", False) or vip_active),
             "progress": float(progress_pct) if is_enrolled else 0.0,
         })
 
@@ -286,6 +294,26 @@ def get_course_detail(
                     enrollment.status = "COMPLETED"
                 db.commit()
 
+    vip_active = is_user_vip_active(current_user)
+    preview_pairs = get_course_preview_lessons(course.id, db)
+    preview_lesson_ids = {int(l.id) for l, _ in preview_pairs}
+    preview_lessons = []
+    for p_lesson, p_video in preview_pairs:
+        v_meta = resolve_video_url_meta(p_video)
+        preview_lessons.append({
+            "id": p_lesson.id,
+            "lesson_id": p_lesson.id,
+            "title": p_lesson.title,
+            "lesson_type": p_lesson.lesson_type.value if hasattr(p_lesson.lesson_type, "value") else str(p_lesson.lesson_type),
+            "duration_seconds": p_lesson.duration_seconds or (p_video.duration_seconds if p_video else 0) or 0,
+            "duration": f"{max(1, (p_lesson.duration_seconds or 0) // 60)} phút" if p_lesson.duration_seconds else "5 phút",
+            "video_id": v_meta["video_id"],
+            "video_url": v_meta["video_url"],
+            "is_youtube": v_meta["is_youtube"],
+            "youtube_url": v_meta["youtube_url"],
+            "is_preview": True,
+        })
+
     syllabus = []
     for mod in course.modules:
         lessons_data = []
@@ -302,6 +330,7 @@ def get_course_detail(
                 "duration_seconds": l.duration_seconds,
                 "duration": f"{max(1, l.duration_seconds // 60)}m" if l.duration_seconds else "0m",
                 "is_completed": l_done,
+                "is_preview": int(l.id) in preview_lesson_ids,
             })
 
         mod_total = len(lessons_data)
@@ -347,6 +376,9 @@ def get_course_detail(
         "total_lessons": int(total_lessons),
         "modules": syllabus,
         "syllabus": syllabus,
+        "preview_lessons": preview_lessons,
+        "vip_unlocked": vip_active,
+        "has_access": bool(is_enrolled or getattr(course, "is_free", False) or vip_active),
         "is_enrolled": is_enrolled,
         "progress": float(course_progress.get("progress_percent", 0.0)) if is_enrolled else 0.0,
         "is_completed": bool(course_progress.get("is_completed", False)) if is_enrolled else False,
@@ -405,6 +437,7 @@ def enroll_course(
     now_dt = datetime.utcnow()
 
     if not is_free and price > 0:
+        vip_active = is_user_vip_active(current_user)
         existing_paid = (
             db.query(Order)
             .filter(
@@ -415,7 +448,10 @@ def enroll_course(
             .first()
         )
 
-        if not existing_paid:
+        if vip_active and not existing_paid:
+            created_order_code = f"VIP-{getattr(current_user, 'vip_plan', None) or 'PASS'}"
+            debited_amount = 0
+        elif not existing_paid:
             locked_user = (
                 db.query(User)
                 .filter(User.id == current_user.id)

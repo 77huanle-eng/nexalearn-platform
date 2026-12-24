@@ -33,6 +33,8 @@ class User(Base):
     used_quota = Column(Integer, default=0, nullable=False)
     wallet_balance = Column(BIGINT, default=0, nullable=False)
     ai_tokens = Column(Integer, default=500, nullable=False)
+    vip_plan = Column(String(50), nullable=True)
+    vip_expires_at = Column(DateTime, nullable=True)
     totp_secret = Column(String(64), nullable=True)
     totp_enabled = Column(Boolean, default=False, nullable=False)
     timezone = Column(String(64), default="Asia/Ho_Chi_Minh", nullable=False)

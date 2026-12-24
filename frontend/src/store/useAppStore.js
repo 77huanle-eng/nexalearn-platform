@@ -870,10 +870,13 @@ export const useAppStore = create((set, get) => ({
       const nextTokens =
         res?.ai_tokens !== undefined ? Number(res.ai_tokens) : undefined;
 
-      if (nextBalance !== undefined || nextTokens !== undefined) {
+      if (nextBalance !== undefined || nextTokens !== undefined || res?.is_vip !== undefined) {
         get().updateUser({
           ...(nextBalance !== undefined ? { wallet_balance: nextBalance } : {}),
           ...(nextTokens !== undefined ? { ai_tokens: nextTokens } : {}),
+          ...(res?.is_vip !== undefined ? { is_vip: Boolean(res.is_vip) } : {}),
+          ...(res?.vip_plan !== undefined ? { vip_plan: res.vip_plan } : {}),
+          ...(res?.vip_expires_at !== undefined ? { vip_expires_at: res.vip_expires_at } : {}),
         });
       }
 
@@ -929,10 +932,13 @@ export const useAppStore = create((set, get) => ({
             ? Number(res.tokens_after)
             : undefined;
 
-      if (nextBalance !== undefined || nextTokens !== undefined) {
+      if (nextBalance !== undefined || nextTokens !== undefined || res?.is_vip !== undefined) {
         get().updateUser({
           ...(nextBalance !== undefined ? { wallet_balance: nextBalance } : {}),
           ...(nextTokens !== undefined ? { ai_tokens: nextTokens } : {}),
+          ...(res?.is_vip !== undefined ? { is_vip: Boolean(res.is_vip) } : {}),
+          ...(res?.vip_plan !== undefined ? { vip_plan: res.vip_plan } : {}),
+          ...(res?.vip_expires_at !== undefined ? { vip_expires_at: res.vip_expires_at } : {}),
         });
       }
 

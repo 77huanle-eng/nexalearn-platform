@@ -19,16 +19,25 @@ import {
   X,
   ArrowRight,
   Check,
+  ShoppingCart,
+  CreditCard,
+  Tag,
+  CheckCircle,
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { useAgentStore } from '../store/useAgentStore';
 import { coursesApi } from '../api/endpoints';
+import { parseFastAPIError } from '../api/axiosClient';
 import { useTranslation } from '../i18n/I18nContext';
 import { calculateStreakAndWeeklyMetrics } from '../utils/streakManager';
 import AnimatedFlame from '../components/AnimatedFlame';
 import TargetCompletionModal from '../components/TargetCompletionModal';
 import ExtensionRequestModal from '../components/ExtensionRequestModal';
 import MobileQuickShortcuts from '../components/MobileQuickShortcuts';
+import MembershipPlansSection from '../components/MembershipPlansSection';
+import {
+  Crown,
+} from 'lucide-react';
 
 // =========================================================================
 // 1. DATA REPOSITORIES: ONLINE DEGREES & PARTNER METADATA
@@ -137,7 +146,11 @@ export default function UserDashboardPage() {
     recordStudyActivity,
     currentLanguage = 'vi',
     activeCourseTitle,
+    cart = [],
+    addToCart,
   } = useAppStore();
+
+  const [enrollingId, setEnrollingId] = useState(null);
 
   // Dynamic real-time streak and week calendar state
   const [streakMetrics, setStreakMetrics] = useState(() =>
@@ -174,6 +187,7 @@ export default function UserDashboardPage() {
         [
           'ENROLLMENT_UPDATED',
           'ORDER_PAID',
+          'VIP_UPDATED',
           'CERTIFICATE_ISSUED',
           'CATALOG_UPDATED',
           'LESSON_COMPLETED',
@@ -248,27 +262,52 @@ export default function UserDashboardPage() {
 
   const liveCourseCards = useMemo(() => {
     const source = liveCatalogCourses.length > 0 ? liveCatalogCourses : dynamicAgentCourses;
-    return source.map((c) => ({
-      id: c.id,
-      title: c.title,
-      partner: c.partner || c.instructor_name || 'NexaLearn Academy',
-      thumbnail:
+    return source.map((c) => {
+      const thumb =
         c.thumbnail_url ||
         c.thumbnail ||
-        'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600&auto=format&fit=crop&q=80',
-      type: c.category || 'Khóa học',
-      rating: c.rating ?? null,
-      reviews: c.enrolled_count ? `${c.enrolled_count} học viên` : null,
-      level: c.level || 'Tất cả cấp độ',
-      duration: c.duration || (c.duration_hours ? `${c.duration_hours} giờ học` : null),
-      category: c.category || '',
-      route: `/courses/${c.id}`,
-      first_lesson_id: c.first_lesson_id,
-      is_enrolled: c.is_enrolled,
-      progress: c.progress || 0,
-      description: c.description || '',
-    }));
+        'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600&auto=format&fit=crop&q=80';
+      const priceValue = Number(c.price ?? 0) || 0;
+      const originalPriceValue = Number(c.original_price ?? 0) || 0;
+      const isFreeCourse = Boolean(c.is_free) || priceValue <= 0;
+
+      return {
+        id: c.id,
+        title: c.title,
+        partner: c.partner || c.instructor_name || 'NexaLearn Academy',
+        instructor_name: c.instructor_name || c.partner || 'NexaLearn Academy',
+        thumbnail: thumb,
+        thumbnail_url: thumb,
+        type: c.category || 'Khóa học',
+        rating: c.rating ?? null,
+        reviews: c.enrolled_count ? `${c.enrolled_count} học viên` : null,
+        enrolled_count: Number(c.enrolled_count ?? c.enrollment_count ?? 0) || 0,
+        enrollment_count: Number(c.enrollment_count ?? c.enrolled_count ?? 0) || 0,
+        level: c.level || 'Tất cả cấp độ',
+        duration: c.duration || (c.duration_hours ? `${c.duration_hours} giờ học` : null),
+        duration_hours: c.duration_hours || 0,
+        category: c.category || '',
+        route: `/courses/${c.id}`,
+        first_lesson_id: c.first_lesson_id,
+        is_enrolled: Boolean(c.is_enrolled),
+        progress: c.progress || 0,
+        description: c.description || '',
+        price: priceValue,
+        original_price: originalPriceValue,
+        is_free: isFreeCourse,
+        vip_unlocked: Boolean(c.vip_unlocked),
+        is_ai_course: Boolean(c.is_ai_course),
+        token_cost_per_query: Number(c.token_cost_per_query ?? 0) || 0,
+      };
+    });
   }, [liveCatalogCourses, dynamicAgentCourses]);
+
+  // Danh sách các khóa học trả phí đang mở bán trên hệ thống
+  const paidCourses = useMemo(() => {
+    return liveCourseCards
+      .filter((c) => !c.is_free && Number(c.price || 0) > 0)
+      .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+  }, [liveCourseCards]);
 
   const CATEGORY_ACCENT_STYLES = [
     'text-[#FF6A00] dark:text-orange-400',
@@ -517,6 +556,69 @@ export default function UserDashboardPage() {
       });
     } catch {
       // Keep UI responsive even if offline
+    }
+  };
+
+  // Thêm khóa học vào giỏ hàng
+  const handleAddToCart = (e, course) => {
+    e.stopPropagation();
+    addToCart?.(course);
+  };
+
+  // Vào học tiếp nếu đã sở hữu khóa học
+  const handleContinueLearning = (e, course) => {
+    e.stopPropagation();
+    const targetLesson = course.first_lesson_id;
+    navigate(targetLesson ? `/learn/${targetLesson}` : `/courses/${course.id}`);
+  };
+
+  // Đăng ký miễn phí hoặc chuyển sang Checkout thanh toán VietQR / Ví
+  const handleEnrollOrCheckout = async (e, course) => {
+    e.stopPropagation();
+
+    if (!course.is_free && !course.vip_unlocked && Number(course.price || 0) > 0) {
+      addToCart?.(course);
+      navigate('/checkout', {
+        state: {
+          course: {
+            id: course.id,
+            title: course.title,
+            partner: course.partner || course.instructor_name || 'NexaLearn Academy',
+            thumbnail_url: course.thumbnail_url || course.thumbnail,
+            price: course.price,
+            amount: course.price,
+            original_price: course.original_price ?? 0,
+            is_ai_course: Boolean(course.is_ai_course),
+            token_cost: course.token_cost_per_query ?? 0,
+            enrollmentCount: (course.enrollment_count ?? 0).toLocaleString('vi-VN'),
+          },
+        },
+      });
+      return;
+    }
+
+    setEnrollingId(course.id);
+    try {
+      await coursesApi.enroll(course.id);
+      addToast({
+        type: 'success',
+        title: 'Đăng Ký Miễn Phí Thành Công',
+        message: `Đã ghi danh thành công vào khóa học "${course.title}".`,
+      });
+      const res = await coursesApi.getCourses({ limit: 100 });
+      const list = Array.isArray(res) ? res : res?.data || [];
+      setLiveCatalogCourses(list);
+      useAgentStore.getState().fetchCourses();
+      useAgentStore.getState().fetchEnrolledCourses();
+      useAppStore.getState().fetchEnrolledCourses?.();
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Không thể ghi danh khóa học',
+        message: parseFastAPIError(err),
+      });
+    } finally {
+      setEnrollingId(null);
     }
   };
 
@@ -1070,6 +1172,10 @@ export default function UserDashboardPage() {
           <div className="flex items-center gap-2 overflow-x-auto py-2.5 sm:py-3 no-scrollbar text-xs font-bold">
             {[
               { id: 'all', label: 'Tất cả ngành học' },
+              { id: 'plans', label: 'Gói VIP & Combo' },
+              ...(paidCourses.length > 0
+                ? [{ id: 'paid', label: `Khóa học đang bán (${paidCourses.length})` }]
+                : []),
               ...groupedCategorySections.map((group) => ({
                 id: group.id,
                 label: `${group.name} (${group.courses.length})`,
@@ -1095,6 +1201,77 @@ export default function UserDashboardPage() {
           DYNAMIC CONTENT SECTIONS BY REAL COURSE CATEGORIES (SECTION B)
           ========================================================================= */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-10 sm:space-y-16">
+
+        {/* -------------------------------------------------------------------
+            GÓI HỘI VIÊN VIP (THÁNG/NĂM) & COMBO TIẾT KIỆM
+            ------------------------------------------------------------------- */}
+        {(activeTab === 'all' || activeTab === 'plans') && (
+          <MembershipPlansSection />
+        )}
+
+        {/* -------------------------------------------------------------------
+            ROW 0: KHÓA HỌC ĐANG MỞ BÁN (TRẢ PHÍ PRO / THANH TOÁN VIETQR & VÍ)
+            ------------------------------------------------------------------- */}
+        {(activeTab === 'all' || activeTab === 'paid') && paidCourses.length > 0 && (
+          <section id="paid-courses-showcase" className="space-y-3.5 sm:space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold text-[#FF6A00] dark:text-orange-400 uppercase tracking-wider mb-1">
+                  <Tag className="w-3.5 h-3.5" />
+                  <span>Cửa hàng khóa học • {paidCourses.length} khóa học đang mở bán</span>
+                </div>
+                <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                  Khóa học Pro đang mở bán
+                </h2>
+                <p className="hidden sm:block text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  Sở hữu trọn đời các khóa học chuyên sâu, cấp chứng chỉ và kích hoạt tự động qua Ví học viên hoặc VietQR SePay.
+                </p>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/checkout')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-50 dark:bg-orange-950/60 border border-orange-300 dark:border-orange-800 text-xs font-extrabold text-[#FF6A00] hover:bg-orange-100 transition cursor-pointer"
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5" />
+                    <span>Thanh toán ({cart.length})</span>
+                  </button>
+                )}
+                {activeTab === 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('paid')}
+                    className="text-xs font-bold text-[#FF6A00] dark:text-orange-400 hover:underline flex items-center gap-0.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <span>Xem tất cả ({paidCourses.length})</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
+              {paidCourses.map((course) => (
+                <div key={`paid-${course.id}`} className="w-[245px] shrink-0 snap-start sm:w-auto sm:shrink flex">
+                  <div className="w-full flex flex-col">
+                    <CourseCard
+                      course={course}
+                      isBookmarked={bookmarkedIds.has(course.id)}
+                      isInCart={cart?.some((item) => String(item.id) === String(course.id))}
+                      isEnrolling={enrollingId === course.id}
+                      onToggleBookmark={() => toggleBookmark(course.id, course.title)}
+                      onSelect={() => navigate(course.route)}
+                      onAddToCart={(e) => handleAddToCart(e, course)}
+                      onEnrollOrCheckout={(e) => handleEnrollOrCheckout(e, course)}
+                      onContinueLearning={(e) => handleContinueLearning(e, course)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* -------------------------------------------------------------------
             ROW 1: KHÓA HỌC MỚI NHẤT & NỔI BẬT (TẤT CẢ NGÀNH)
@@ -1125,13 +1302,18 @@ export default function UserDashboardPage() {
             {/* Mobile: Horizontal Swipe Carousel | Tablet/Desktop: 2-4 Col Grid */}
             <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
               {newestCourses.map((course) => (
-                <div key={course.id} className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink flex">
+                <div key={course.id} className="w-[245px] shrink-0 snap-start sm:w-auto sm:shrink flex">
                   <div className="w-full flex flex-col">
                     <CourseCard
                       course={course}
                       isBookmarked={bookmarkedIds.has(course.id)}
+                      isInCart={cart?.some((item) => String(item.id) === String(course.id))}
+                      isEnrolling={enrollingId === course.id}
                       onToggleBookmark={() => toggleBookmark(course.id, course.title)}
                       onSelect={() => navigate(course.route)}
+                      onAddToCart={(e) => handleAddToCart(e, course)}
+                      onEnrollOrCheckout={(e) => handleEnrollOrCheckout(e, course)}
+                      onContinueLearning={(e) => handleContinueLearning(e, course)}
                     />
                   </div>
                 </div>
@@ -1172,13 +1354,18 @@ export default function UserDashboardPage() {
               {/* Mobile: Horizontal Swipe Carousel | Tablet/Desktop: 2-4 Col Grid */}
               <div className="flex sm:grid overflow-x-auto sm:overflow-visible snap-x snap-mandatory sm:snap-none gap-3 sm:gap-6 no-scrollbar pb-2 sm:pb-0 sm:grid-cols-2 lg:grid-cols-4">
                 {(activeTab === group.id ? group.courses : group.courses.slice(0, 4)).map((course) => (
-                  <div key={course.id} className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink flex">
+                  <div key={course.id} className="w-[245px] shrink-0 snap-start sm:w-auto sm:shrink flex">
                     <div className="w-full flex flex-col">
                       <CourseCard
                         course={course}
                         isBookmarked={bookmarkedIds.has(course.id)}
+                        isInCart={cart?.some((item) => String(item.id) === String(course.id))}
+                        isEnrolling={enrollingId === course.id}
                         onToggleBookmark={() => toggleBookmark(course.id, course.title)}
                         onSelect={() => navigate(course.route)}
+                        onAddToCart={(e) => handleAddToCart(e, course)}
+                        onEnrollOrCheckout={(e) => handleEnrollOrCheckout(e, course)}
+                        onContinueLearning={(e) => handleContinueLearning(e, course)}
                       />
                     </div>
                   </div>
@@ -1484,16 +1671,33 @@ export default function UserDashboardPage() {
 // REUSABLE PRODUCTION COURSE CARD COMPONENT (NEXALEARN SPEC)
 // =========================================================================
 
-function CourseCard({ course, isBookmarked, onToggleBookmark, onSelect }) {
-  const { t, localize } = useTranslation();
+function CourseCard({
+  course,
+  isBookmarked,
+  isInCart = false,
+  isEnrolling = false,
+  onToggleBookmark,
+  onSelect,
+  onAddToCart,
+  onEnrollOrCheckout,
+  onContinueLearning,
+}) {
+  const { localize } = useTranslation();
   const displayTitle = localize(course.title);
   const displayPartner = localize(course.partner);
   const displayLevel = localize(course.level);
+  const priceValue = Number(course.price ?? 0) || 0;
+  const originalPriceValue = Number(course.original_price ?? 0) || 0;
+  const isFreeCourse = Boolean(course.is_free) || priceValue <= 0;
+  const discountPercent =
+    !isFreeCourse && originalPriceValue > priceValue
+      ? Math.round(((originalPriceValue - priceValue) / originalPriceValue) * 100)
+      : 0;
 
   return (
     <div
       onClick={onSelect}
-      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs hover:shadow-xl hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 flex flex-col justify-between overflow-hidden cursor-pointer group"
+      className="h-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs hover:shadow-xl hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-300 flex flex-col justify-between overflow-hidden cursor-pointer group"
     >
       {/* Thumbnail Banner with Category & Bookmark */}
       <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 dark:bg-slate-800">
@@ -1506,7 +1710,7 @@ function CourseCard({ course, isBookmarked, onToggleBookmark, onSelect }) {
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60" />
 
         {/* Top Type Pill */}
-        <div className="absolute top-3 left-3 bg-white/95 dark:bg-slate-900/90 backdrop-blur-xs px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-white shadow-xs">
+        <div className="absolute top-3 left-3 max-w-[65%] truncate bg-white/95 dark:bg-slate-900/90 backdrop-blur-xs px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-white shadow-xs">
           {course.type}
         </div>
 
@@ -1526,14 +1730,28 @@ function CourseCard({ course, isBookmarked, onToggleBookmark, onSelect }) {
           <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-white' : ''}`} />
         </button>
 
-        {/* Bottom Banner Badge if any */}
-        {(course.highlightBadge || course.personalizedTag || course.handsOnBadge || course.trendingRank) && (
-          <div className="absolute bottom-2 left-3 right-3">
-            <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-blue-600/90 text-white backdrop-blur-xs shadow-xs truncate max-w-full">
-              {localize(course.highlightBadge || course.personalizedTag || course.handsOnBadge || course.trendingRank)}
+        {/* Bottom Left Price/Status Badge */}
+        <div className="absolute bottom-2 left-3 flex items-center gap-1.5">
+          {course.is_enrolled ? (
+            <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded bg-emerald-600/90 text-white backdrop-blur-xs shadow-xs">
+              <CheckCircle className="w-3 h-3" />
+              <span>Đã sở hữu</span>
             </span>
-          </div>
-        )}
+          ) : course.vip_unlocked ? (
+            <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded bg-amber-500 text-white shadow-xs">
+              <Crown className="w-3 h-3" />
+              <span>Mở bằng VIP</span>
+            </span>
+          ) : isFreeCourse ? (
+            <span className="inline-block text-[10px] font-black px-2 py-0.5 rounded bg-emerald-600/90 text-white backdrop-blur-xs shadow-xs">
+              Miễn Phí
+            </span>
+          ) : (
+            <span className="inline-block text-[10px] font-black px-2 py-0.5 rounded bg-[#FF6A00] text-white shadow-xs">
+              {discountPercent > 0 ? `Giảm ${discountPercent}%` : 'Khóa Pro'}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Content Area */}
@@ -1541,7 +1759,7 @@ function CourseCard({ course, isBookmarked, onToggleBookmark, onSelect }) {
         <div>
           {/* Partner Info */}
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-400 truncate">
               {displayPartner}
             </span>
           </div>
@@ -1550,49 +1768,97 @@ function CourseCard({ course, isBookmarked, onToggleBookmark, onSelect }) {
           <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white group-hover:text-[#FF6A00] dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
             {displayTitle}
           </h3>
-
-          {/* Skills tags */}
-          {course.skills && (
-            <div className="mt-2.5 flex flex-wrap gap-1">
-              {course.skills.slice(0, 3).map((skill, sIdx) => (
-                <span
-                  key={sIdx}
-                  className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium"
-                >
-                  {skill}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
-        {/* Rating & Level / Duration Footer */}
-        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-          {/* Rating */}
-          {course.rating != null && (
-            <div className="flex items-center gap-1.5 text-xs">
-              <div className="flex items-center gap-0.5 text-amber-500 font-extrabold">
-                <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                <span>{course.rating}</span>
-              </div>
-              {course.reviews && (
-                <span className="text-[11px] text-slate-400">
-                  ({course.reviews})
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Level & Duration */}
+        {/* Pricing, Level & Action Footer */}
+        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          {/* Rating & Level */}
           <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-            <span>{displayLevel}</span>
-            {course.duration && (
-              <>
-                <span>•</span>
-                <span>{course.duration}</span>
-              </>
+            <div className="flex items-center gap-1.5">
+              {course.rating != null && course.rating > 0 ? (
+                <span className="flex items-center gap-0.5 text-amber-500 font-extrabold">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                  <span>{course.rating}</span>
+                </span>
+              ) : null}
+              <span>{displayLevel}</span>
+            </div>
+            {course.duration && <span className="truncate">{course.duration}</span>}
+          </div>
+
+          {/* Price Bar */}
+          <div className="flex items-baseline justify-between gap-2">
+            {isFreeCourse ? (
+              <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
+                0 ₫ <span className="text-[11px] font-bold opacity-80">• Miễn Phí</span>
+              </span>
+            ) : (
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <span className="text-sm sm:text-base font-black text-[#FF6A00]">
+                  {priceValue.toLocaleString('vi-VN')} ₫
+                </span>
+                {originalPriceValue > priceValue && (
+                  <span className="text-[11px] text-slate-400 line-through">
+                    {originalPriceValue.toLocaleString('vi-VN')} ₫
+                  </span>
+                )}
+              </div>
             )}
           </div>
+
+          {/* Commercial / Learning CTA */}
+          {course.is_enrolled ? (
+            <button
+              type="button"
+              onClick={onContinueLearning}
+              className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <CheckCircle className="w-3.5 h-3.5" />
+              <span>Vào học tiếp</span>
+            </button>
+          ) : course.vip_unlocked ? (
+            <button
+              type="button"
+              onClick={onEnrollOrCheckout}
+              disabled={isEnrolling}
+              className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span>{isEnrolling ? 'Đang mở khóa...' : 'Mở Khóa Bằng VIP (0 ₫)'}</span>
+            </button>
+          ) : isFreeCourse ? (
+            <button
+              type="button"
+              onClick={onEnrollOrCheckout}
+              disabled={isEnrolling}
+              className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              <span>{isEnrolling ? 'Đang ghi danh...' : 'Đăng Ký Miễn Phí'}</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onAddToCart}
+                className={`p-2 rounded-xl border transition flex items-center justify-center shrink-0 cursor-pointer ${isInCart
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-600 dark:text-emerald-400'
+                  : 'border-orange-200 dark:border-orange-800/80 bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 text-[#FF6A00]'
+                  }`}
+                title={isInCart ? 'Đã có trong giỏ hàng' : 'Thêm vào giỏ hàng'}
+              >
+                {isInCart ? <Check className="w-4 h-4 stroke-[2.5]" /> : <ShoppingCart className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={onEnrollOrCheckout}
+                className="flex-1 py-2 px-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-[#FF6A00] hover:from-orange-600 hover:to-[#EA580C] text-white text-xs font-extrabold transition flex items-center justify-center gap-1.5 shadow-sm shadow-orange-500/20 cursor-pointer whitespace-nowrap"
+              >
+                <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                <span>Mua Ngay</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

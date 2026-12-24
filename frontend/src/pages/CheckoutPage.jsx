@@ -211,10 +211,17 @@ export default function CheckoutPage() {
       }
     });
 
+    const unsubVip = realtimeClient.on('VIP_UPDATED', () => {
+      if (checkoutItems.some((c) => String(c.id).startsWith('PLAN:'))) {
+        handlePaymentConfirmed(orderCode, { alreadyVerified: true });
+      }
+    });
+
     return () => {
       unsubOrderPaid();
       unsubWallet();
       unsubEnrollment();
+      unsubVip();
     };
   }, [paymentStatus, orderCode, checkoutItems.length]);
 
@@ -264,8 +271,11 @@ export default function CheckoutPage() {
         confirmedOrderRef.current = resolvedCode;
       }
 
+      const regularCourseItems = itemsToEnroll.filter((c) => !String(c.id).startsWith('PLAN:'));
+      const hasPlanItem = itemsToEnroll.some((c) => String(c.id).startsWith('PLAN:'));
+
       // Đảm bảo ghi danh trên Backend (webhook SePay thường đã tạo Enrollment sẵn nên bỏ qua 409)
-      for (const c of itemsToEnroll) {
+      for (const c of regularCourseItems) {
         try {
           await coursesApi.enroll(c.id);
         } catch (enrollErr) {
@@ -275,7 +285,7 @@ export default function CheckoutPage() {
         }
       }
 
-      // Đồng bộ lại thông tin user (wallet_balance), giao dịch ví & danh sách khóa học đã đăng ký trên cả 2 store
+      // Đồng bộ lại thông tin user (wallet_balance, is_vip), giao dịch ví & danh sách khóa học đã đăng ký trên cả 2 store
       try {
         const me = await authApi.getCurrentUser();
         if (me) useAppStore.getState().updateUser(me);
@@ -283,12 +293,13 @@ export default function CheckoutPage() {
       await Promise.all([
         useAppStore.getState().fetchEnrolledCourses?.(),
         useAgentStore.getState().fetchEnrolledCourses?.(),
+        useAgentStore.getState().fetchCourses?.(),
         useAppStore.getState().fetchWalletTransactions?.(),
         useAppStore.getState().fetchNotifications?.(),
       ]);
 
       // Tìm lesson_id đầu tiên thực tế để điều hướng nút "Vào Không gian Học tập"
-      const firstCourse = itemsToEnroll[0];
+      const firstCourse = regularCourseItems[0];
       if (firstCourse?.first_lesson_id) {
         setFirstLearnRoute(`/learn/${firstCourse.first_lesson_id}`);
       } else if (firstCourse?.id) {
@@ -299,6 +310,8 @@ export default function CheckoutPage() {
         } catch {
           setFirstLearnRoute(`/courses/${firstCourse.id}`);
         }
+      } else if (hasPlanItem) {
+        setFirstLearnRoute('/catalog');
       }
 
       setPaymentStatus('PAID');
@@ -406,9 +419,13 @@ export default function CheckoutPage() {
         const me = await authApi.getCurrentUser();
         if (me) useAppStore.getState().updateUser(me);
       } catch { }
-      await useAgentStore.getState().fetchEnrolledCourses?.();
+      await Promise.all([
+        useAgentStore.getState().fetchCourses?.(),
+        useAgentStore.getState().fetchEnrolledCourses?.(),
+      ]);
 
-      const firstCourse = checkoutItems[0];
+      const regularCourseItems = checkoutItems.filter((c) => !String(c.id).startsWith('PLAN:'));
+      const firstCourse = regularCourseItems[0];
       if (firstCourse?.first_lesson_id) {
         setFirstLearnRoute(`/learn/${firstCourse.first_lesson_id}`);
       } else if (firstCourse?.id) {
@@ -419,6 +436,8 @@ export default function CheckoutPage() {
         } catch {
           setFirstLearnRoute(`/courses/${firstCourse.id}`);
         }
+      } else {
+        setFirstLearnRoute('/catalog');
       }
 
       setIsConfirmPayModalOpen(false);

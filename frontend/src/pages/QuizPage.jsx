@@ -144,6 +144,28 @@ export default function QuizPage() {
     }
   };
 
+  // Handler: Kiểm tra kết nối AI Proctor & xác thực snapshot thực tế
+  const handleCheckProctorConnection = async () => {
+    const checkRes = await verifyProctorConnection();
+    if (checkRes?.ok) {
+      addToast({
+        type: 'success',
+        title: 'Kết nối AI Proctor ổn định',
+        message: checkRes.hasFrame
+          ? 'Đã xác thực luồng ảnh chụp webcam thực tế với hệ thống giám sát AI Proctor Vision.'
+          : 'Hệ thống giám sát AI Proctor trên máy chủ đang sẵn sàng hoạt động.',
+        duration: 4000,
+      });
+    } else {
+      addToast({
+        type: 'error',
+        title: 'Không thể kết nối AI Proctor',
+        message: parseFastAPIError(checkRes?.error) || 'Vui lòng kiểm tra kết nối mạng hoặc đăng nhập lại.',
+        duration: 4000,
+      });
+    }
+  };
+
   // Helper chuẩn hóa dữ liệu quiz
   const sanitizeQuizData = (data, fallbackId) => {
     if (!data || !Array.isArray(data.questions) || data.questions.length === 0) {

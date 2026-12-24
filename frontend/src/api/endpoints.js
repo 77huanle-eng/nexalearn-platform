@@ -138,6 +138,10 @@ export const coursesApi = {
 
 // ==================== 2B. PAYMENT, ORDERS & WALLET ====================
 export const paymentApi = {
+  getPlans: async () => {
+    const res = await axiosClient.get('/payment/plans');
+    return res.data;
+  },
   createOrder: async (payload) => {
     const res = await axiosClient.post('/payment/create-order', payload);
     return res.data;

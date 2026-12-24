@@ -103,6 +103,8 @@ def _apply_column_migrations(bind_engine) -> dict:
                     ("timezone", "ALTER TABLE users ADD COLUMN timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Ho_Chi_Minh'"),
                     ("sound_enabled", "ALTER TABLE users ADD COLUMN sound_enabled TINYINT(1) NOT NULL DEFAULT 1"),
                     ("linked_accounts_json", "ALTER TABLE users ADD COLUMN linked_accounts_json JSON NULL"),
+                    ("vip_plan", "ALTER TABLE users ADD COLUMN vip_plan VARCHAR(50) NULL"),
+                    ("vip_expires_at", "ALTER TABLE users ADD COLUMN vip_expires_at DATETIME NULL"),
                 ]
                 with bind_engine.begin() as conn:
                     for col_name, ddl in user_alter_stmts:

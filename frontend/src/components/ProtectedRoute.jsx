@@ -7,7 +7,7 @@ export default function ProtectedRoute({ allowedRoles = [] }) {
   const location = useLocation();
   const hasStoredToken = Boolean(localStorage.getItem('access_token'));
 
-  if (!isAuthenticated && hasStoredToken && !isAuthInitialized) {
+  if ((!isAuthenticated || (allowedRoles.length > 0 && !user)) && hasStoredToken && !isAuthInitialized) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
