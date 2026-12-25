@@ -1,7 +1,9 @@
 """Isolated Unix-socket worker for NexaLearn Code Sandbox."""
+import importlib.util
 import json
 import logging
 import os
+from pathlib import Path
 import socketserver
 import stat
 from typing import Any, Dict
@@ -9,7 +11,12 @@ from typing import Any, Dict
 os.environ["SANDBOX_WORKER_ISOLATED"] = "1"
 os.environ.pop("SANDBOX_RUNNER_SOCKET", None)
 
-from app.tools.code_sandbox_tool import CodeSandboxTool
+_TOOL_PATH = Path(__file__).resolve().parent / "tools" / "code_sandbox_tool.py"
+_SPEC = importlib.util.spec_from_file_location("_nexalearn_sandbox_tool", _TOOL_PATH)
+assert _SPEC and _SPEC.loader
+_MOD = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_MOD)
+CodeSandboxTool = _MOD.CodeSandboxTool
 
 logger = logging.getLogger(__name__)
 

@@ -4,10 +4,10 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/nexalearn/backend
+WorkingDirectory=/tmp
 Environment=PYTHONPATH=/opt/nexalearn/backend
 Environment=SANDBOX_SOCKET_PATH=/run/nexalearn-sandbox/sandbox.sock
-ExecStart=/opt/nexalearn/backend/.venv/bin/python -m app.sandbox_runner
+ExecStart=/opt/nexalearn/backend/.venv/bin/python /opt/nexalearn/backend/app/sandbox_runner.py
 DynamicUser=yes
 PrivateNetwork=yes
 ProtectSystem=strict
