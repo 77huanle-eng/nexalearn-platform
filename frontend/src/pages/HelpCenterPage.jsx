@@ -53,7 +53,7 @@ const HELP_CATEGORIES = [
   {
     id: 'certificates',
     title: 'Certificates & verification',
-    titleVi: 'Chứng chỉ & Xác minh PQC',
+    titleVi: 'Chứng chỉ & Xác minh chứng chỉ',
     description: 'Nhận chứng chỉ số kháng lượng tử, xác minh danh tính và chia sẻ lên LinkedIn.',
     icon: Award,
     color: 'text-rose-600 bg-rose-50 dark:bg-rose-950/60',
@@ -104,13 +104,10 @@ const POPULAR_ARTICLES = [
   },
   {
     id: 'verify-id',
-    title: 'Verify your ID & Name for certificates',
-    category: 'Xác minh danh tính',
-    snippet: 'Các bước xác minh tên và giấy tờ tùy thân để nhận chứng chỉ số kháng lượng tử NIST PQC.',
-    content: `Để đảm bảo chứng chỉ của bạn có giá trị pháp lý và được các nhà tuyển dụng công nhận:
-• Bạn cần tải lên ảnh chụp giấy tờ tùy thân hợp lệ (CCCD, Hộ chiếu hoặc Giấy phép lái xe).
-• Hệ thống AI sẽ đối chiếu tên trên giấy tờ với tên tài khoản của bạn để tiến hành ký số mật mã PQC.
-• Tên sau khi xác minh sẽ được in chính thức lên chứng chỉ số và không thể tự ý sửa đổi.`,
+    title: 'Tra cứu chứng chỉ hoàn thành',
+    category: 'Chứng chỉ',
+    snippet: 'Kiểm tra mã xác thực trên chứng chỉ PDF.',
+    content: `Sau khi đạt điều kiện hoàn thành khóa học, mở hồ sơ học viên để tải PDF. Quét mã QR hoặc truy cập đường dẫn xác thực trên chứng chỉ để kiểm tra tên khóa và thông tin cấp.`,
   },
 ];
 
@@ -153,7 +150,7 @@ export default function HelpCenterPage() {
             <div className="relative">
               <input
                 type="text"
-                placeholder="Tìm kiếm theo chủ đề: Thanh toán, Hủy dùng thử, Xác minh chứng chỉ PQC..."
+                placeholder="Tìm kiếm theo chủ đề: Thanh toán, Hủy dùng thử, Xác minh chứng chỉ..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-12 pr-4 py-4 rounded-2xl bg-white text-slate-900 placeholder-slate-400 text-sm shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-400/40"

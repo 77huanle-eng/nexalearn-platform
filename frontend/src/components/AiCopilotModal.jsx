@@ -17,7 +17,7 @@ const DEFAULT_SUGGESTION_PILLS = [
   'Hệ thống NexaLearn hiện có những ngành và khóa học nào?',
   'Tìm giúp tôi các khóa học AI & Machine Learning trong hệ thống.',
   'Tìm khóa học thiết kế UI/UX hoặc lập trình Web trên NexaLearn.',
-  'Chứng chỉ NIST PQC trên NexaLearn hoạt động như thế nào?',
+  'Chứng chỉ NexaLearn trên NexaLearn hoạt động như thế nào?',
   'NexaLearn có những công cụ AI nào hỗ trợ học tập và phỏng vấn?',
 ];
 
@@ -67,7 +67,7 @@ export default function AiCopilotModal() {
       topCats[1]
         ? `Tìm khóa học thuộc ngành ${topCats[1]} trong hệ thống`
         : 'Khóa học nào đang có nhiều học viên nhất trên NexaLearn?',
-      'Chứng chỉ số NIST PQC trên NexaLearn hoạt động như thế nào?',
+      'Chứng chỉ NexaLearn trên NexaLearn hoạt động như thế nào?',
       'Hướng dẫn dùng Code Sandbox và Phòng Phỏng vấn AI trên NexaLearn',
     ];
   }, [liveCategories]);
@@ -282,7 +282,7 @@ export default function AiCopilotModal() {
                     {liveCategories.length > 0
                       ? ` thuộc ${liveCategories.length} chuyên ngành thực tế trên hệ thống`
                       : ' thực tế trên hệ thống'}
-                    , cùng hướng dẫn sử dụng Code Sandbox, Phòng Phỏng vấn AI, Chứng chỉ NIST PQC và Cổng Đối tác Trường học.
+                    , cùng hướng dẫn sử dụng Code Sandbox, Phòng Phỏng vấn AI, Chứng chỉ NexaLearn và Cổng Đối tác Trường học.
                   </p>
                 </div>
 

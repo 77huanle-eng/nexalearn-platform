@@ -145,19 +145,31 @@ def _parse_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+@router.get("/health")
+def sandbox_health():
+    """Trả về trạng thái sẵn sàng thực tế và các ngôn ngữ khả dụng của Code Sandbox."""
+    return CodeSandboxTool.get_capabilities()
+
+
 @router.post("/execute")
 def execute_code(
     req: RunCodeRequest,
     current_user: User = Depends(get_current_user)
 ):
     """Chạy mã nguồn trong subprocess Sandbox cô lập, kiểm tra test cases, phân tích Big O và quét bảo mật."""
-    return CodeSandboxTool.execute_code(
+    result = CodeSandboxTool.execute_code(
         code=req.code,
         language=req.language,
         test_cases=req.test_cases,
         timeout_seconds=req.timeout_seconds,
         stdin=req.stdin or "",
     )
+    if result.get("worker_unavailable"):
+        raise HTTPException(
+            status_code=503,
+            detail=result.get("stderr") or "Trình chạy mã phía máy chủ đang tạm ngừng.",
+        )
+    return result
 
 
 @router.post("/ai-assist")
@@ -283,6 +295,11 @@ def submit_code(
         timeout_seconds=req.timeout_seconds,
         stdin=req.stdin or "",
     )
+    if exec_res.get("worker_unavailable"):
+        raise HTTPException(
+            status_code=503,
+            detail=exec_res.get("stderr") or "Trình chạy mã phía máy chủ đang tạm ngừng.",
+        )
 
     passed_tests = int(exec_res.get("passed_tests") or 0)
     total_tests = max(1, int(exec_res.get("total_tests") or 1))

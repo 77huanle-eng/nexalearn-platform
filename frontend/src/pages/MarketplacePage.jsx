@@ -186,7 +186,7 @@ export default function MarketplacePage() {
 
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
-                onClick={() => navigate(generatedCourse.course_id ? `/learn/${generatedCourse.course_id}` : '/learn/1')}
+                onClick={() => navigate(generatedCourse.course_id ? `/courses/${generatedCourse.course_id}` : '/my-courses')}
                 className="px-5 py-2.5 rounded-xl bg-[#0056D2] hover:bg-[#00419e] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Zap className="w-4 h-4" />

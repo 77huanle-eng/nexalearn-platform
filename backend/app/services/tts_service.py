@@ -161,14 +161,29 @@ def _synthesize_chunks(
     output_path: str,
     synth_fn,
 ) -> None:
-    """Tổng hợp danh sách chunk và ghép lại thành file MP3 đích."""
+    """Tổng hợp danh sách chunk và ghép lại thành file MP3 đích một cách atomic."""
     if not chunks:
         raise ValueError("Empty script chunks for TTS")
+    out_dir = os.path.dirname(os.path.abspath(output_path))
+    os.makedirs(out_dir, exist_ok=True)
     if len(chunks) == 1:
-        synth_fn(chunks[0], output_path)
+        fd, tmp_path = tempfile.mkstemp(prefix=".tts_", suffix=".mp3", dir=out_dir)
+        os.close(fd)
+        try:
+            synth_fn(chunks[0], tmp_path)
+            if not os.path.exists(tmp_path) or os.path.getsize(tmp_path) <= 1024:
+                raise RuntimeError("TTS generated empty or invalid audio file")
+            os.replace(tmp_path, output_path)
+        except Exception:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+            raise
         return
 
-    with tempfile.TemporaryDirectory(prefix="tts_chunks_") as tmp_dir:
+    with tempfile.TemporaryDirectory(prefix="tts_chunks_", dir=out_dir) as tmp_dir:
         part_paths: List[str] = []
         for idx, chunk in enumerate(chunks):
             part_file = os.path.join(tmp_dir, f"part_{idx:03d}.mp3")

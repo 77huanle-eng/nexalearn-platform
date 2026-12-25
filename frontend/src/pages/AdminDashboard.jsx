@@ -501,14 +501,14 @@ export default function AdminDashboard() {
 
         <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Tỷ Lệ Đạt Chứng Chỉ PQC</span>
+            <span>Tỷ Lệ Đạt Chứng chỉ</span>
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="text-xl font-extrabold text-slate-900 dark:text-slate-100 font-mono">
             {displayPassRate !== undefined && displayPassRate !== null ? `${displayPassRate}%` : '—'}
           </div>
           <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-            NIST PQC Verified
+            Chứng chỉ hoàn thành
           </div>
         </div>
       </div>

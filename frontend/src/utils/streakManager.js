@@ -80,51 +80,11 @@ export function syncStreakFromBackend(backendData) {
         : [],
   };
 
-  const existingLogs = getActivityLogs();
-  const existingIds = new Set(existingLogs.map((l) => String(l.id)));
-  const merged = [...existingLogs];
-
-  backendStreakSnapshot.events.forEach((ev) => {
-    const extId = `backend-${ev.id || `${ev.event_type || 'act'}-${ev.created_at || ''}`}`;
-    if (existingIds.has(extId)) return;
-    existingIds.add(extId);
-
-    const createdAt = ev.created_at || ev.timestamp || new Date().toISOString();
-    merged.push({
-      id: extId,
-      date: ev.date || formatLocalDate(new Date(createdAt)),
-      timestamp: createdAt,
-      type: String(ev.event_type || ev.type || 'learning').toLowerCase(),
-      title: ev.title || ev.metadata_json?.title || ev.event_type || 'Hoạt động học tập',
-      courseId: ev.course_id ?? ev.courseId ?? null,
-      lessonId: ev.lesson_id ?? ev.lessonId ?? null,
-      minutes: Math.max(5, Number(ev.minutes || ev.metadata_json?.minutes || 15)),
-      completed: true,
-      synced: true,
-    });
-  });
-
-  // Also ensure any active_dates strings without explicit events are represented
-  const coveredDates = new Set(merged.map((l) => l.date));
-  backendStreakSnapshot.active_dates.forEach((dateStr) => {
-    if (dateStr && !coveredDates.has(dateStr)) {
-      coveredDates.add(dateStr);
-      merged.push({
-        id: `backend-date-${dateStr}`,
-        date: dateStr,
-        timestamp: `${dateStr}T12:00:00.000Z`,
-        type: 'learning',
-        title: 'Hoạt động học tập được xác thực',
-        courseId: null,
-        lessonId: null,
-        minutes: 15,
-        completed: true,
-        synced: true,
-      });
-    }
-  });
-
-  saveActivityLogs(merged);
+  backendStreakSnapshot.weekStudySeconds = Number(backendData.week_study_seconds || 0);
+  backendStreakSnapshot.weekLessonsCompleted = Number(backendData.week_lessons_completed || 0);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('nexalearn_study_activity_updated'));
+  }
   return calculateStreakAndWeeklyMetrics();
 }
 
@@ -229,7 +189,9 @@ export function getWeekDaysList(locale = 'vi') {
  * Calculate dynamic real streak count & weekly metrics
  */
 export function calculateStreakAndWeeklyMetrics(locale = 'vi') {
-  const logs = getActivityLogs();
+  const logs = backendStreakSnapshot
+    ? backendStreakSnapshot.active_dates.map((date) => ({ date, minutes: 0 }))
+    : [];
   const weekDays = getWeekDaysList(locale);
   const todayStr = formatLocalDate(new Date());
 
@@ -244,7 +206,7 @@ export function calculateStreakAndWeeklyMetrics(locale = 'vi') {
         items: [],
       };
     }
-    activityByDate[log.date].totalMinutes += Number(log.minutes) || 15;
+    activityByDate[log.date].totalMinutes += Number(log.minutes) || 0;
     activityByDate[log.date].count += 1;
     activityByDate[log.date].items.push(log);
   });
@@ -288,7 +250,7 @@ export function calculateStreakAndWeeklyMetrics(locale = 'vi') {
     backendStreakSnapshot.current_streak !== null &&
     !Number.isNaN(backendStreakSnapshot.current_streak)
   ) {
-    streak = Math.max(streak, backendStreakSnapshot.current_streak);
+    streak = backendStreakSnapshot.current_streak;
   }
 
   // Calculate weekly metrics
@@ -304,7 +266,9 @@ export function calculateStreakAndWeeklyMetrics(locale = 'vi') {
     }
   });
 
-  const weekStudyHours = (totalMinutesThisWeek / 60).toFixed(1);
+  totalMinutesThisWeek = (backendStreakSnapshot?.weekStudySeconds || 0) / 60;
+  weekLessonsCount = backendStreakSnapshot?.weekLessonsCompleted || 0;
+  const weekStudyHours = (totalMinutesThisWeek / 60).toFixed(2);
 
   return {
     calendarDays,

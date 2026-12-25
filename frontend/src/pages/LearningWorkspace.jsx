@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { videoApi, toolsApi, coursesApi, authApi, quantumRoomsApi } from '../api/endpoints';
 import { createRoomWebSocket, realtimeClient } from '../api/streamClient';
-import axiosClient, { normalizeData, streamAgentChat, parseFastAPIError } from '../api/axiosClient';
+import axiosClient, { API_BASE_URL, normalizeData, streamAgentChat, parseFastAPIError } from '../api/axiosClient';
 import { useAppStore } from '../store/useAppStore';
 import { useAgentStore } from '../store/useAgentStore';
 import GenerativeUI from '../components/GenerativeUI';
@@ -53,8 +53,10 @@ export default function LearningWorkspace() {
     aiTokens = 500,
   } = useAppStore();
 
+  const playerContainerRef = useRef(null);
   const videoRef = useRef(null);
   const audioRef = useRef(null);
+  const topMaskTimerRef = useRef(null);
   const youtubeIframeRef = useRef(null);
   const transcriptContainerRef = useRef(null);
   const transcriptItemRefs = useRef({});
@@ -75,14 +77,22 @@ export default function LearningWorkspace() {
   const [videoData, setVideoData] = useState(null);
   const [lessonError, setLessonError] = useState(null);
   const [resolvedQuizId, setResolvedQuizId] = useState(null);
+  const [resolvedQuizLessonId, setResolvedQuizLessonId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasStartedPlayback, setHasStartedPlayback] = useState(false);
+  const [showTopMask, setShowTopMask] = useState(false);
+  const [isPlayerHovered, setIsPlayerHovered] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(0.85);
   const [prevVolume, setPrevVolume] = useState(0.85);
   const [progressLogged, setProgressLogged] = useState(false);
+  const [verifiedWatchSeconds, setVerifiedWatchSeconds] = useState(0);
+  const playbackPositionRef = useRef(0);
+  const playbackPendingRef = useRef(false);
+  const isReadingLesson = videoData?.lesson_type === 'READING';
   const [selectedTranscriptIndex, setSelectedTranscriptIndex] = useState(0);
   const [courseTitle, setCourseTitle] = useState('');
   const [courseCategory, setCourseCategory] = useState('');
@@ -96,11 +106,13 @@ export default function LearningWorkspace() {
   const [completingLesson, setCompletingLesson] = useState(false);
 
   // Quality & Playback Speed Controls
-  const [quality, setQuality] = useState('1080p');
+  const [sourceDimensions, setSourceDimensions] = useState(null);
+  const quality = sourceDimensions ? sourceDimensions.width + ' × ' + sourceDimensions.height : 'Chưa có thông số';
+  const bitrate = sourceDimensions?.bitrate;
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [settingsTab, setSettingsTab] = useState('quality'); // 'quality' | 'speed'
-  const [isSwitchingQuality, setIsSwitchingQuality] = useState(false);
+
   const pendingResumeRef = useRef(null);
   const nextLessonRef = useRef(nextLesson);
   useEffect(() => {
@@ -117,7 +129,9 @@ export default function LearningWorkspace() {
   useEffect(() => {
     lessonIdRef.current = lessonId;
     setProgressLogged(false);
+    pendingResumeRef.current = null;
     progressLoggedRef.current = false;
+    setVerifiedWatchSeconds(0);
   }, [lessonId]);
 
   const lastSavedTimeRef = useRef(0);
@@ -157,16 +171,7 @@ export default function LearningWorkspace() {
     }
   };
 
-  // Dynamic Video Stream URL mapped to active quality (never hardcode /videos/1/stream)
-  const videoSourceUrl = useMemo(() => {
-    const rawUrl = videoData?.video_url || videoData?.videoUrl || '';
-    if (!rawUrl) return '';
-    if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
-      return rawUrl;
-    }
-    const sep = rawUrl.includes('?') ? '&' : '?';
-    return `${rawUrl}${sep}quality=${quality.toLowerCase()}`;
-  }, [videoData?.video_url, videoData?.videoUrl, quality]);
+  const videoSourceUrl = videoData?.video_url || videoData?.videoUrl || '';
 
   const isYouTubeVideo = useMemo(() => {
     const raw = videoData?.video_url || videoData?.videoUrl || videoSourceUrl || '';
@@ -183,7 +188,10 @@ export default function LearningWorkspace() {
       if (m) base = `https://www.youtube.com/embed/${m[1]}`;
     }
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    return `${base}?enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+    return (
+      `${base}?enablejsapi=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3` +
+      `&disablekb=1&fs=0&playsinline=1&cc_load_policy=0&origin=${encodeURIComponent(origin)}`
+    );
   }, [videoData, videoSourceUrl]);
 
   // Kiểm tra khóa học có phải dành cho lập trình viên / công nghệ thông tin hay không
@@ -276,9 +284,13 @@ export default function LearningWorkspace() {
   const [podcastData, setPodcastData] = useState(null);
   const [podcastPlaying, setPodcastPlaying] = useState(false);
   const [podcastCurrentTime, setPodcastCurrentTime] = useState(0);
-  const [podcastDuration, setPodcastDuration] = useState(180);
+  const [podcastDuration, setPodcastDuration] = useState(0);
+  const podcastRequest = useRef(0);
+  const [podcastLoading, setPodcastLoading] = useState(false);
   const [podcastSpeed, setPodcastSpeed] = useState(1);
   const [podcastError, setPodcastError] = useState(null);
+  const [podcastAudioVersion, setPodcastAudioVersion] = useState(0);
+  const podcastAutoRetriedRef = useRef(false);
 
   // Flashcards State
   const [flashcards, setFlashcards] = useState([]);
@@ -326,32 +338,43 @@ export default function LearningWorkspace() {
   }, [lessonId, videoData?.title, courseTitle]);
 
   const loadPodcast = async (lang = podcastLang) => {
+    const request = ++podcastRequest.current;
+    setPodcastLoading(true);
+    setPodcastError(null);
     try {
-      const res = await axiosClient.get(`/learning-tools/podcast/${lessonId}`, {
-        params: { lang },
-      });
-      const pData = normalizeData(res);
-      if (pData) setPodcastData(pData);
-      return pData;
-    } catch {
-      try {
-        const pData = await toolsApi.getPodcast(lessonId);
-        if (pData) setPodcastData(pData);
-        return pData;
-      } catch {
-        return null;
+      const res = await axiosClient.get(`/learning-tools/podcast/${lessonId}`, { params: { lang }, timeout: 45000 });
+      if (request !== podcastRequest.current || lessonIdRef.current !== lessonId) return null;
+      const data = normalizeData(res);
+      if (!data?.audio_url || data.lang !== lang) throw new Error('Thiếu MP3 đúng ngôn ngữ đã chọn.');
+      podcastAutoRetriedRef.current = false;
+      setPodcastData(data);
+      setPodcastAudioVersion((v) => v + 1);
+      return data;
+    } catch (err) {
+      if (request === podcastRequest.current && lessonIdRef.current === lessonId) {
+        setPodcastData(null);
+        setPodcastError(parseFastAPIError(err));
       }
+      return null;
+    } finally {
+      if (request === podcastRequest.current) setPodcastLoading(false);
     }
   };
 
   const fetchLessonData = async () => {
     setLoading(true);
     setLessonError(null);
+    ++podcastRequest.current;
+    setSourceDimensions(null);
+    setPodcastDuration(0);
+    setPodcastData(null);
     setProgressLogged(false);
     setPodcastPlaying(false);
     setPodcastError(null);
     setPodcastCurrentTime(0);
     setResolvedQuizId(null);
+    setResolvedQuizLessonId(null);
+    podcastAutoRetriedRef.current = false;
 
     if (!lessonId) {
       setLessonError('Thiếu mã bài học hợp lệ.');
@@ -368,33 +391,12 @@ export default function LearningWorkspace() {
         throw new Error('Không tìm thấy dữ liệu bài học.');
       }
     } catch (err) {
-      // Nếu đường dẫn mặc định (/learn/1) không tồn tại trong DB, tự động chuyển sang bài học miễn phí / đã đăng ký đầu tiên
-      if (String(lessonId) === '1' || err?.response?.status === 404) {
-        try {
-          const coursesRes = await coursesApi.getCourses({ limit: 30 });
-          const rawList = Array.isArray(coursesRes) ? coursesRes : coursesRes?.data || [];
-          // Ưu tiên khóa đã đăng ký hoặc khóa miễn phí (price === 0) để học viên mở là xem được ngay
-          const prioritized = [
-            ...rawList.filter((c) => c?.is_enrolled || Number(c?.price || 0) === 0),
-            ...rawList.filter((c) => !c?.is_enrolled && Number(c?.price || 0) > 0),
-          ];
-          for (const c of prioritized.slice(0, 8)) {
-            const detail = await coursesApi.getCourseDetail(c.id);
-            const firstL = (detail?.syllabus || detail?.modules || []).flatMap((m) => m?.lessons || [])[0];
-            if (firstL?.id && String(firstL.id) !== String(lessonId)) {
-              navigate(`/learn/${firstL.id}`, { replace: true });
-              return;
-            }
-          }
-        } catch {
-          // fall through to normal error state
-        }
-      }
       setLessonError(parseFastAPIError(err));
       setLoading(false);
       return;
     }
 
+    if (lessonIdRef.current !== lessonId) return;
     setVideoData(loadedData);
     if (loadedData?.course_category) {
       setCourseCategory(loadedData.course_category);
@@ -404,6 +406,11 @@ export default function LearningWorkspace() {
     }
     if (Array.isArray(loadedData?.notes)) {
       setNotes(loadedData.notes);
+    }
+    const verifiedPosition = Number(loadedData?.verified_watch_seconds || 0);
+    setVerifiedWatchSeconds(verifiedPosition);
+    if (loadedData?.lesson_type === 'VIDEO' && verifiedPosition > 0 && !loadedData?.is_completed) {
+      pendingResumeRef.current = { time: verifiedPosition, play: false };
     }
     if (loadedData?.is_completed || loadedData?.isCompleted) {
       setProgressLogged(true);
@@ -444,6 +451,16 @@ export default function LearningWorkspace() {
           : pct;
         setCourseProgress(resolvedProg);
 
+        let foundQuizLesson = null;
+        for (const mod of modules) {
+          for (const l of mod?.lessons || []) {
+            if (!foundQuizLesson && ((l?.lesson_type || l?.type || '').toUpperCase() === 'QUIZ')) {
+              foundQuizLesson = l.id;
+            }
+          }
+        }
+        if (foundQuizLesson) setResolvedQuizLessonId(foundQuizLesson);
+
         if (!directQuizId) {
           let foundQuiz = null;
           for (const mod of modules) {
@@ -468,7 +485,8 @@ export default function LearningWorkspace() {
     setLoading(false);
 
     // Load Podcast & Flashcards asynchronously
-    await loadPodcast(podcastLang);
+    if (lessonIdRef.current !== lessonId) return;
+    loadPodcast(podcastLang);
 
     try {
       const fData = await toolsApi.getFlashcards(lessonId);
@@ -495,16 +513,13 @@ export default function LearningWorkspace() {
 
   // 2. Video Time Update & Synchronized Interactive Transcript
   const syncTranscriptToTime = (currentSec) => {
-    if (videoData?.transcripts && videoData.transcripts.length > 0) {
-      for (let i = videoData.transcripts.length - 1; i >= 0; i--) {
-        const seg = videoData.transcripts[i];
-        const segSec = seg.seconds !== undefined ? seg.seconds : parseTimeToSeconds(seg.time);
-        if (currentSec >= segSec) {
-          setSelectedTranscriptIndex((prev) => (prev !== i ? i : prev));
-          break;
-        }
-      }
-    }
+    const cues = videoData?.transcripts || [];
+    const active = cues.findLastIndex(cue => {
+      const end = transcriptLang === 'bilingual'
+        ? Math.max(cue.end_en || 0, cue.end_vi || 0) : cue[`end_${transcriptLang}`];
+      return currentSec >= cue.seconds && currentSec < end;
+    });
+    setSelectedTranscriptIndex(active);
   };
 
   const seekYouTube = (seconds, autoplay = true) => {
@@ -918,127 +933,68 @@ export default function LearningWorkspace() {
   };
 
   // ==================== UNIFIED PROGRESS & REAL-TIME COMPLETION ENGINE ====================
-  const handleLessonCompleted = async (finalSeconds = null, showToast = true) => {
-    if (progressLoggedRef.current) return;
-    progressLoggedRef.current = true;
-    setProgressLogged(true);
+  const applyProgressResponse = (data, id) => {
+    if (String(id) !== String(lessonIdRef.current)) return;
+    setVerifiedWatchSeconds(Number(data?.verified_watch_seconds || 0));
+    if (data?.course_progress != null) setCourseProgress(Number(data.course_progress));
+    if (data?.is_completed && !progressLoggedRef.current) {
+      progressLoggedRef.current = true;
+      setProgressLogged(true);
+      syncLessonCompletionRewards();
+      addToast({ type: 'success', title: 'Đã hoàn thành bài học' });
+    }
+  };
 
-    const targetSec = Math.round(finalSeconds || currentTime || durationRef.current || duration || 600);
+  const handleLessonCompleted = async (position) => {
+    if (progressLoggedRef.current || playbackPendingRef.current || !lessonIdRef.current) return;
+    const id = lessonIdRef.current;
+    playbackPendingRef.current = true;
     try {
-      const res = await videoApi.updateProgress(lessonId, targetSec, 100);
-
-      // Realtime update course progress percentage immediately
-      const rawProg = res?.course_progress;
-      const parsedProg = (typeof rawProg === 'object' && rawProg !== null)
-        ? Number(rawProg.progress_percent ?? 0)
-        : (rawProg !== undefined && rawProg !== null && !isNaN(Number(rawProg)))
-          ? Number(rawProg)
-          : null;
-
-      if (parsedProg !== null) {
-        setCourseProgress(parsedProg);
-      } else {
-        setCourseProgress((prev) => {
-          const total = Math.max(1, totalLessonsInCourse || 1);
-          const done = Math.min(total, (completedCountInCourse || 0) + 1);
-          return Math.max(prev, Math.round((done / total) * 100));
-        });
-      }
-
-      await syncLessonCompletionRewards();
-      useAppStore.getState().completeDailyTask('video');
-
-      if (showToast) {
-        const nextProg = parsedProg !== null ? parsedProg : courseProgress;
-        addToast({
-          type: 'success',
-          title: '🎉 Hoàn Thành Bài Học (100%)',
-          message: `Bạn đã hoàn thành bài học "${videoData?.title || ''}"! Tiến độ khóa học cập nhật lên ${nextProg}%.`,
-          duration: 4000,
-        });
-      }
-
-      const targetNext = nextLessonRef.current || nextLesson;
-      if (targetNext?.id) {
-        setTimeout(() => {
-          addToast({
-            type: 'info',
-            title: 'Sẵn sàng bài tiếp theo',
-            message: `Bấm "Bài tiếp theo" để chuyển sang: "${targetNext.title || ''}"`,
-            duration: 3500,
-          });
-        }, 1000);
-      } else {
-        setShowCompletionModal(true);
-      }
-      return res;
-    } catch (err) {
-      console.warn('handleLessonCompleted error:', err);
+      const data = await videoApi.updateProgress(id, Math.floor(position || 0), { playback: true });
+      applyProgressResponse(data, id);
+      return data;
+    } catch (error) {
+      console.warn('Không thể lưu tiến độ video:', error);
+    } finally {
+      playbackPendingRef.current = false;
     }
   };
 
   const handleManualCompleteLesson = async () => {
+    if (!isReadingLesson || completingLesson) return;
     setCompletingLesson(true);
-    progressLoggedRef.current = true;
-    setProgressLogged(true);
     try {
-      const targetSec = Math.round(durationRef.current || duration || currentTime || 600);
-      const res = await videoApi.updateProgress(lessonId, targetSec, 100);
-
-      const rawProg = res?.course_progress;
-      const parsedProg = (typeof rawProg === 'object' && rawProg !== null)
-        ? Number(rawProg.progress_percent ?? 0)
-        : (rawProg !== undefined && rawProg !== null && !isNaN(Number(rawProg)))
-          ? Number(rawProg)
-          : null;
-
-      const nextProg = parsedProg !== null
-        ? parsedProg
-        : Math.max(courseProgress, Math.round((((completedCountInCourse || 0) + 1) / Math.max(1, totalLessonsInCourse || 1)) * 100));
-
-      setCourseProgress(nextProg);
-      await syncLessonCompletionRewards();
-      useAppStore.getState().completeDailyTask('video');
-
-      addToast({
-        type: 'success',
-        title: '🎉 Đã Hoàn Thành Bài Học!',
-        message: `Tiến độ khóa học của bạn đã được cập nhật lên ${nextProg}% thành công!`,
-        duration: 4000,
-      });
-    } catch (err) {
-      addToast({
-        type: 'error',
-        title: 'Lỗi cập nhật tiến độ',
-        message: 'Không thể cập nhật tiến độ lúc này. Vui lòng kiểm tra kết nối mạng và thử lại!',
-      });
+      const data = await videoApi.updateProgress(lessonId, 0, { completeReading: true });
+      applyProgressResponse(data, lessonId);
+    } catch (error) {
+      addToast({ type: 'error', title: 'Không thể lưu tiến độ', message: parseFastAPIError(error) });
     } finally {
       setCompletingLesson(false);
     }
   };
 
+  useEffect(() => {
+    if (!isPlaying || videoData?.lesson_type !== 'VIDEO' || progressLogged) return;
+    const sample = () => {
+      const time = videoRef.current?.currentTime ?? playbackPositionRef.current;
+      handleLessonCompleted(time);
+    };
+    sample();
+    const timer = setInterval(sample, 5000);
+    return () => clearInterval(timer);
+  }, [isPlaying, videoData?.lesson_type, progressLogged, lessonId]);
+
   const handleTimeUpdate = () => {
     if (!videoRef.current) return;
-    const current = videoRef.current.currentTime;
-    const dur = videoRef.current.duration || durationRef.current || 600;
-    setCurrentTime(current);
-    if (dur > 0 && dur !== duration) {
-      durationRef.current = dur;
-      setDuration(dur);
+    const time = videoRef.current.currentTime;
+    const videoDuration = videoRef.current.duration;
+    playbackPositionRef.current = time;
+    setCurrentTime(time);
+    if (Number.isFinite(videoDuration) && videoDuration > 0 && videoDuration !== durationRef.current) {
+      durationRef.current = videoDuration;
+      setDuration(videoDuration);
     }
-    syncTranscriptToTime(current);
-
-    // Auto mark completion at >= 90% duration
-    if (dur > 0 && current / dur >= 0.9 && !progressLoggedRef.current) {
-      handleLessonCompleted(current, true);
-    }
-
-    // Periodic progress persistence every 10s
-    if (Math.abs(current - lastSavedTimeRef.current) >= 10 && lessonIdRef.current) {
-      lastSavedTimeRef.current = current;
-      const pct = dur > 0 ? Math.min(100, Math.round((current / dur) * 100)) : 0;
-      videoApi.updateProgress(lessonIdRef.current, Math.round(current), pct).catch(() => {});
-    }
+    syncTranscriptToTime(time);
   };
 
   // YouTube IFrame API Script Loader
@@ -1079,10 +1035,17 @@ export default function LearningWorkspace() {
                 },
                 onStateChange: (ev) => {
                   // 1: PLAYING, 2: PAUSED, 0: ENDED
-                  if (ev.data === 1) setIsPlaying(true);
-                  else if (ev.data === 2) setIsPlaying(false);
-                  else if (ev.data === 0) {
+                  if (ev.data === 1) {
+                    setIsPlaying(true);
+                    setHasStartedPlayback(true);
+                    setShowTopMask(true);
+                    if (topMaskTimerRef.current) clearTimeout(topMaskTimerRef.current);
+                    topMaskTimerRef.current = setTimeout(() => setShowTopMask(false), 3800);
+                  } else if (ev.data === 2) {
                     setIsPlaying(false);
+                  } else if (ev.data === 0) {
+                    setIsPlaying(false);
+                    setHasStartedPlayback(false);
                     handleLessonCompleted(durationRef.current || 600, true);
                   }
                 },
@@ -1109,15 +1072,7 @@ export default function LearningWorkspace() {
           if (typeof cur === 'number' && cur >= 0) {
             setCurrentTime(cur);
             syncTranscriptToTime(cur);
-            if (dur > 0 && cur / dur >= 0.9 && !progressLoggedRef.current) {
-              handleLessonCompleted(cur, true);
-            }
-            // Periodic progress persistence every 10s
-            if (Math.abs(cur - lastSavedTimeRef.current) >= 10 && lessonIdRef.current) {
-              lastSavedTimeRef.current = cur;
-              const pct = dur > 0 ? Math.min(100, Math.round((cur / dur) * 100)) : 0;
-              videoApi.updateProgress(lessonIdRef.current, Math.round(cur), pct).catch(() => {});
-            }
+            playbackPositionRef.current = cur;
           }
           if (typeof dur === 'number' && dur > 0 && dur !== durationRef.current) {
             durationRef.current = dur;
@@ -1145,16 +1100,7 @@ export default function LearningWorkspace() {
             setCurrentTime(cur);
             syncTranscriptToTime(cur);
 
-            const dur = data.info.duration || durationRef.current || 600;
-            if (dur > 0 && cur / dur >= 0.9 && !progressLoggedRef.current) {
-              handleLessonCompleted(cur, true);
-            }
-            // Periodic progress persistence every 10s
-            if (Math.abs(cur - lastSavedTimeRef.current) >= 10 && lessonIdRef.current) {
-              lastSavedTimeRef.current = cur;
-              const pct = dur > 0 ? Math.min(100, Math.round((cur / dur) * 100)) : 0;
-              videoApi.updateProgress(lessonIdRef.current, Math.round(cur), pct).catch(() => {});
-            }
+            playbackPositionRef.current = cur;
           }
 
           if (typeof data.info.duration === 'number' && data.info.duration > 0) {
@@ -1214,16 +1160,28 @@ export default function LearningWorkspace() {
     const pos = videoRef.current ? videoRef.current.currentTime : currentTime;
     if (isYouTubeVideo) {
       if (isPlaying) {
-        youtubeIframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
-          '*'
-        );
+        if (ytPlayerRef.current?.pauseVideo) {
+          ytPlayerRef.current.pauseVideo();
+        } else {
+          youtubeIframeRef.current?.contentWindow?.postMessage(
+            JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }),
+            '*'
+          );
+        }
         setIsPlaying(false);
       } else {
-        youtubeIframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
-          '*'
-        );
+        setHasStartedPlayback(true);
+        setShowTopMask(true);
+        if (topMaskTimerRef.current) clearTimeout(topMaskTimerRef.current);
+        topMaskTimerRef.current = setTimeout(() => setShowTopMask(false), 3800);
+        if (ytPlayerRef.current?.playVideo) {
+          ytPlayerRef.current.playVideo();
+        } else {
+          youtubeIframeRef.current?.contentWindow?.postMessage(
+            JSON.stringify({ event: 'command', func: 'playVideo', args: [] }),
+            '*'
+          );
+        }
         setIsPlaying(true);
       }
       sendWatchPartyPlayback(nextPlayState ? 'play' : 'pause', pos);
@@ -1234,16 +1192,41 @@ export default function LearningWorkspace() {
       videoRef.current.pause();
       setIsPlaying(false);
     } else {
+      setHasStartedPlayback(true);
       videoRef.current.play();
       setIsPlaying(true);
     }
     sendWatchPartyPlayback(nextPlayState ? 'play' : 'pause', pos);
   };
 
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (playerContainerRef.current?.requestFullscreen) {
+        await playerContainerRef.current.requestFullscreen();
+      } else {
+        await videoRef.current?.requestFullscreen?.();
+      }
+    } catch {}
+  };
+
   const handleVolumeChange = (newVol) => {
     const clamped = Math.max(0, Math.min(1, newVol));
     setVolume(clamped);
-    if (videoRef.current) {
+    if (isYouTubeVideo) {
+      const pctVol = Math.round(clamped * 100);
+      if (ytPlayerRef.current?.setVolume) {
+        ytPlayerRef.current.setVolume(pctVol);
+        if (clamped === 0) ytPlayerRef.current.mute?.();
+        else ytPlayerRef.current.unMute?.();
+      } else {
+        youtubeIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'setVolume', args: [pctVol] }),
+          '*'
+        );
+      }
+    } else if (videoRef.current) {
       videoRef.current.volume = clamped;
       videoRef.current.muted = clamped === 0;
     }
@@ -1252,18 +1235,12 @@ export default function LearningWorkspace() {
   };
 
   const toggleMute = () => {
-    if (!videoRef.current) return;
     if (isMuted || volume === 0) {
       const restored = prevVolume > 0 ? prevVolume : 0.85;
-      videoRef.current.muted = false;
-      videoRef.current.volume = restored;
-      setVolume(restored);
-      setIsMuted(false);
+      handleVolumeChange(restored);
     } else {
       setPrevVolume(volume);
-      videoRef.current.muted = true;
-      setVolume(0);
-      setIsMuted(true);
+      handleVolumeChange(0);
     }
   };
 
@@ -1279,42 +1256,18 @@ export default function LearningWorkspace() {
     sendWatchPartyPlayback('seek', nextTime);
   };
 
-  const handleQualitySelect = (qual) => {
-    if (qual === quality) {
-      setShowSettingsMenu(false);
-      return;
-    }
-
-    const currentPos = videoRef.current ? videoRef.current.currentTime : currentTime;
-    const wasPlaying = videoRef.current ? !videoRef.current.paused : isPlaying;
-
-    pendingResumeRef.current = { time: currentPos, play: wasPlaying };
-    setIsSwitchingQuality(true);
-    setQuality(qual);
-    setShowSettingsMenu(false);
-
-    const metaLabel =
-      qual === '1080p'
-        ? '1920x1080 FHD • 4.8 Mbps'
-        : qual === '720p'
-          ? '1280x720 HD • 2.5 Mbps'
-          : qual === '480p'
-            ? '854x480 SD • 1.5 Mbps'
-            : qual === '360p'
-              ? '640x360 Data Saver • 1.0 Mbps'
-              : 'Auto Adaptive';
-
-    addToast({
-      type: 'info',
-      title: `Chuyển độ phân giải sang ${qual}`,
-      message: `Đang kết nối luồng video ${metaLabel} tại mốc [${formatSeconds(currentPos)}]...`,
-      duration: 2500,
-    });
-  };
-
   const handleSpeedSelect = (speed) => {
     setPlaybackSpeed(speed);
-    if (videoRef.current) {
+    if (isYouTubeVideo) {
+      if (ytPlayerRef.current?.setPlaybackRate) {
+        ytPlayerRef.current.setPlaybackRate(speed);
+      } else {
+        youtubeIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [speed] }),
+          '*'
+        );
+      }
+    } else if (videoRef.current) {
       videoRef.current.playbackRate = speed;
     }
     setShowSettingsMenu(false);
@@ -1364,7 +1317,7 @@ export default function LearningWorkspace() {
         handleVolumeChange(volume - 0.05);
       } else if (e.code === 'KeyF') {
         e.preventDefault();
-        videoRef.current?.requestFullscreen?.();
+        toggleFullscreen();
       }
     };
 
@@ -1373,50 +1326,18 @@ export default function LearningWorkspace() {
   }, [isPlaying, isMuted, volume, duration]);
 
   const activePodcastAudioUrl = useMemo(() => {
-    if (podcastLang === 'en') {
-      if (podcastData?.audio_url_en) return podcastData.audio_url_en;
-      if (podcastData?.lang === 'en' && podcastData?.audio_url) return podcastData.audio_url;
-      return `/static/audios/podcast_lesson_${lessonId}_en.mp3`;
+    const raw = podcastData?.[`audio_url_${podcastLang}`]
+      || (podcastData?.lang === podcastLang ? podcastData?.audio_url : null);
+    if (!raw) return null;
+    const resolved = new URL(raw, new URL(API_BASE_URL, window.location.origin));
+    if (podcastAudioVersion > 0) {
+      resolved.searchParams.set('v', String(podcastAudioVersion));
     }
-    if (podcastData?.audio_url_vi) return podcastData.audio_url_vi;
-    if (podcastData?.lang !== 'en' && podcastData?.audio_url) return podcastData.audio_url;
-    return `/static/audios/podcast_lesson_${lessonId}_vi.mp3`;
-  }, [podcastData, podcastLang, lessonId]);
+    return resolved.href;
+  }, [podcastData, podcastLang, podcastAudioVersion]);
 
-  const activePodcastTranscript = useMemo(() => {
-    const lessonTitle = videoData?.title || `Bài học số ${lessonId}`;
-    const lessonDesc = videoData?.description || '';
-
-    if (podcastLang === 'en') {
-      if (podcastData?.transcript_en) return podcastData.transcript_en;
-      if (podcastData?.lang === 'en' && podcastData?.transcript) return podcastData.transcript;
-      if (Array.isArray(videoData?.transcripts) && videoData.transcripts.length > 0) {
-        return videoData.transcripts
-          .map((t) => t.text_en || t.text)
-          .filter(Boolean)
-          .join(' ');
-      }
-      return `Welcome to the audio summary for ${lessonTitle}.${lessonDesc ? ` ${lessonDesc}` : ''}`;
-    }
-
-    if (podcastData?.transcript_vi) return podcastData.transcript_vi;
-    if (podcastData?.lang !== 'en' && podcastData?.transcript) return podcastData.transcript;
-    if (Array.isArray(videoData?.transcripts) && videoData.transcripts.some((t) => t.text_vi)) {
-      return videoData.transcripts
-        .map((t) => t.text_vi)
-        .filter(Boolean)
-        .join(' ');
-    }
-    return `Chào mừng các bạn đến với bản tóm tắt âm thanh bài học ${lessonTitle}.${lessonDesc ? ` ${lessonDesc}` : ''}`;
-  }, [podcastData, podcastLang, videoData, lessonId]);
-
-  useEffect(() => {
-    if (audioRef.current && activePodcastAudioUrl) {
-      audioRef.current.src = activePodcastAudioUrl;
-      audioRef.current.load();
-      audioRef.current.playbackRate = podcastSpeed;
-    }
-  }, [activePodcastAudioUrl]);
+  const activePodcastTranscript = podcastData?.[`transcript_${podcastLang}`]
+    || (podcastData?.lang === podcastLang ? podcastData?.transcript : '') || '';
 
   const stopAllPodcastPlayback = () => {
     if (audioRef.current) {
@@ -1430,11 +1351,13 @@ export default function LearningWorkspace() {
     stopAllPodcastPlayback();
     setPodcastError(null);
     setPodcastCurrentTime(0);
+    setPodcastData(null);
     setPodcastLang(newLang);
     await loadPodcast(newLang);
   };
 
   const togglePodcastPlay = () => {
+    if (podcastLoading) return;
     if (podcastPlaying) {
       stopAllPodcastPlayback();
       return;
@@ -1447,7 +1370,12 @@ export default function LearningWorkspace() {
       return;
     }
 
-    if (!audioRef.current.src || !audioRef.current.src.includes(activePodcastAudioUrl)) {
+    if (
+      !audioRef.current.src ||
+      audioRef.current.src !== activePodcastAudioUrl ||
+      audioRef.current.error ||
+      audioRef.current.readyState === 0
+    ) {
       audioRef.current.src = activePodcastAudioUrl;
       audioRef.current.load();
     }
@@ -1468,9 +1396,9 @@ export default function LearningWorkspace() {
 
   const handleRetryPodcast = async () => {
     setPodcastError(null);
-    await loadPodcast(podcastLang);
-    if (audioRef.current && activePodcastAudioUrl) {
-      audioRef.current.src = activePodcastAudioUrl;
+    const data = await loadPodcast(podcastLang);
+    if (audioRef.current && data?.audio_url) {
+      audioRef.current.src = new URL(data.audio_url, new URL(API_BASE_URL, window.location.origin)).href;
       audioRef.current.load();
       audioRef.current.playbackRate = podcastSpeed;
       audioRef.current
@@ -1489,7 +1417,7 @@ export default function LearningWorkspace() {
   const handlePodcastScrub = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const dur = podcastDuration || 180;
+    const dur = podcastDuration || 0;
     const nextSec = ratio * dur;
     setPodcastCurrentTime(nextSec);
     if (audioRef.current) {
@@ -1746,22 +1674,12 @@ export default function LearningWorkspace() {
             </button>
           )}
 
-          {videoData?.videoUrl && (videoData.videoUrl.includes('youtube.com') || videoData.videoUrl.includes('youtu.be')) && (
-            <a
-              href={videoData.videoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-2 rounded-lg bg-red-600/10 hover:bg-red-600/20 text-red-600 dark:text-red-400 border border-red-500/20 text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-              title="Xem video bài giảng gốc trên YouTube"
-            >
-              <span>YouTube ↗</span>
-            </a>
-          )}
-
           <button
             onClick={() => {
               if (resolvedQuizId) {
                 navigate(`/quiz/${resolvedQuizId}`);
+              } else if (resolvedQuizLessonId) {
+                navigate(`/quiz/lesson/${resolvedQuizLessonId}`);
               } else {
                 addToast({
                   type: 'info',
@@ -1783,38 +1701,42 @@ export default function LearningWorkspace() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Columns */}
         <div className="lg:col-span-2 space-y-6">
-          {/* A. HTTP 206 VIDEO PLAYER */}
-          <div className="relative rounded-2xl overflow-hidden bg-black shadow-2xl border border-slate-900">
-            {/* Live Quality Watermark Badge (Top-Right - hidden on mobile so it doesn't cover YouTube title) */}
-            <div className="hidden sm:flex absolute top-3.5 right-3.5 z-20 items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono text-white select-none pointer-events-none transition-all shadow-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-bold text-blue-300 uppercase">{quality}</span>
-              <span className="opacity-40">|</span>
-              <span className="opacity-80">
-                {quality === '1080p'
-                  ? '1080p FHD • 4.8 Mbps'
-                  : quality === '720p'
-                    ? '720p HD • 2.5 Mbps'
-                    : quality === '480p'
-                      ? '480p SD • 1.5 Mbps'
-                      : quality === '360p'
-                        ? '360p • 1.0 Mbps'
-                        : 'Auto Adaptive'}
-              </span>
+          {/* A. NEXALEARN INTERNAL VIDEO PLAYER (HTTP 206 MP4 & MASKED CHROMELESS STREAM) */}
+          <div
+            ref={playerContainerRef}
+            onMouseEnter={() => setIsPlayerHovered(true)}
+            onMouseLeave={() => setIsPlayerHovered(false)}
+            onContextMenu={(e) => e.preventDefault()}
+            className="relative rounded-2xl overflow-hidden bg-black shadow-2xl border border-slate-900 select-none group"
+          >
+            {/* Top Branded Title & Live Quality Bar (solidly masks brief third-party top bar on start/hover) */}
+            <div
+              className={`absolute top-0 inset-x-0 z-20 px-4 pt-3 pb-6 bg-gradient-to-b from-black via-black/90 to-transparent flex items-center justify-between gap-3 pointer-events-none transition-opacity duration-300 ${
+                !isPlaying || showTopMask || isPlayerHovered ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FF6A00] text-white text-[10px] font-black uppercase tracking-wider shrink-0">
+                  <Sparkles className="w-3 h-3" />
+                  <span>NexaLearn</span>
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-white truncate">
+                  {videoData?.title || `Bài học #${lessonId}`}
+                </span>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-mono text-white shadow-md shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-bold text-blue-300 uppercase">{quality}</span>
+                <span className="opacity-40">|</span>
+                <span className="opacity-80">
+                  {bitrate ? `${bitrate.toFixed(2)} Mbps trung bình` : ''}
+                </span>
+              </div>
             </div>
 
-            {/* Switching Quality Loading Overlay */}
-            {isSwitchingQuality && (
-              <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 backdrop-blur-xs pointer-events-none animate-in fade-in">
-                <div className="px-4 py-2.5 rounded-xl bg-slate-900/95 border border-slate-700 text-white text-xs font-bold flex items-center gap-2.5 shadow-2xl">
-                  <div className="w-4 h-4 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
-                  <span>Đang áp dụng chất lượng {quality}...</span>
-                </div>
-              </div>
-            )}
-
             {isYouTubeVideo ? (
-              <div className="w-full aspect-video bg-black flex items-center justify-center">
+              <div className="w-full aspect-video bg-black flex items-center justify-center relative">
                 <iframe
                   id="youtube-player-iframe"
                   ref={youtubeIframeRef}
@@ -1827,10 +1749,9 @@ export default function LearningWorkspace() {
                     }
                   }}
                   src={youtubeEmbedSrc}
-                  title={videoData?.title || 'Video Bài Giảng YouTube'}
-                  className="w-full h-full aspect-video border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
+                  title={videoData?.title || 'Video Bài Giảng NexaLearn'}
+                  className="w-full h-full aspect-video border-0 pointer-events-none"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 />
               </div>
             ) : videoSourceUrl ? (
@@ -1839,12 +1760,19 @@ export default function LearningWorkspace() {
                 src={videoSourceUrl}
                 onTimeUpdate={handleTimeUpdate}
                 onLoadedMetadata={() => {
-                  const dur = videoRef.current?.duration || videoData?.duration_seconds || 600;
+                  const media = videoRef.current;
+                  const dur = media?.duration || videoData?.duration_seconds || 0;
+                  setSourceDimensions(media?.videoHeight ? {
+                    width: media.videoWidth, height: media.videoHeight,
+                    bitrate: dur > 0 && videoData?.file_size_bytes > 0
+                      ? videoData.file_size_bytes * 8 / dur / 1e6 : null,
+                  } : null);
                   setDuration(dur);
                   if (pendingResumeRef.current) {
                     const { time, play } = pendingResumeRef.current;
                     if (typeof time === 'number' && videoRef.current) {
                       videoRef.current.currentTime = time;
+                      playbackPositionRef.current = time;
                       setCurrentTime(time);
                       if (play) {
                         videoRef.current.play().catch(() => { });
@@ -1853,13 +1781,14 @@ export default function LearningWorkspace() {
                     }
                     pendingResumeRef.current = null;
                   }
-                  setTimeout(() => setIsSwitchingQuality(false), 250);
+
                 }}
                 onCanPlay={() => {
                   if (pendingResumeRef.current) {
                     const { time, play } = pendingResumeRef.current;
                     if (typeof time === 'number' && videoRef.current) {
                       videoRef.current.currentTime = time;
+                      playbackPositionRef.current = time;
                       setCurrentTime(time);
                       if (play) {
                         videoRef.current.play().catch(() => { });
@@ -1868,38 +1797,13 @@ export default function LearningWorkspace() {
                     }
                     pendingResumeRef.current = null;
                   }
-                  setIsSwitchingQuality(false);
+
                 }}
                 className="w-full aspect-video object-contain transition-all duration-300"
                 playsInline
                 onEnded={() => {
                   setIsPlaying(false);
-                  if (!progressLogged) {
-                    setProgressLogged(true);
-                    videoApi
-                      .updateProgress(lessonId, Math.round(duration || 600), 100)
-                      .then(() => syncLessonCompletionRewards())
-                      .catch(() => { });
-                    useAppStore.getState().completeDailyTask('video');
-                  }
-                  const targetNext = nextLessonRef.current || nextLesson;
-                  if (targetNext?.id) {
-                    addToast({
-                      type: 'success',
-                      title: '🎉 Hoàn thành video bài học!',
-                      message: `Đang tự động chuyển sang bài tiếp theo: "${targetNext.title || ''}"...`,
-                      duration: 3500,
-                    });
-                    setTimeout(() => {
-                      navigate(
-                        (targetNext.lesson_type?.toLowerCase() === 'quiz' || targetNext.type === 'quiz')
-                          ? `/quiz/${targetNext.id}`
-                          : `/learn/${targetNext.id}`
-                      );
-                    }, 2500);
-                  } else {
-                    setShowCompletionModal(true);
-                  }
+                  handleLessonCompleted(videoRef.current?.currentTime ?? playbackPositionRef.current);
                 }}
               />
             ) : (
@@ -1909,21 +1813,67 @@ export default function LearningWorkspace() {
               </div>
             )}
 
-            {/* Custom Bottom Video Controls Bar (Only for Native HTTP 206 MP4 Stream) */}
-            {!isYouTubeVideo && videoSourceUrl && (
-              <div className="absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex flex-col gap-2 text-white text-xs select-none">
+            {/* Transparent Click / Double-Click Shield over Player */}
+            {(isYouTubeVideo || videoSourceUrl) && (
+              <div
+                onClick={togglePlay}
+                onDoubleClick={toggleFullscreen}
+                className="absolute inset-0 z-10 cursor-pointer"
+              />
+            )}
+
+            {/* Branded Pause / Initial Poster Curtain (100% covers third-party pause overlays & "More videos") */}
+            {(isYouTubeVideo || videoSourceUrl) && !isPlaying && (
+              <div
+                onClick={togglePlay}
+                className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#090F1E] cursor-pointer transition-opacity"
+              >
+                <div className="flex flex-col items-center text-center px-6 space-y-3 max-w-lg">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePlay();
+                    }}
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-r from-[#FF6A00] to-orange-500 hover:scale-105 active:scale-95 transition-transform flex items-center justify-center shadow-2xl shadow-orange-500/40 cursor-pointer"
+                    aria-label="Phát bài giảng"
+                  >
+                    <Play className="w-7 h-7 sm:w-9 sm:h-9 text-white fill-white ml-1" />
+                  </button>
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-orange-400">
+                      {hasStartedPlayback ? 'Đang tạm dừng' : 'Trình phát bài giảng nội bộ NexaLearn'}
+                    </div>
+                    <div className="text-sm sm:text-base font-extrabold text-white line-clamp-2">
+                      {videoData?.title || `Bài học #${lessonId}`}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Custom Bottom Video Controls Bar (Unified for HTTP 206 MP4 & Masked Chromeless Stream) */}
+            {(isYouTubeVideo || videoSourceUrl) && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`absolute bottom-0 inset-x-0 z-30 pt-7 pb-3 px-3.5 bg-gradient-to-t from-black via-black/95 to-transparent flex flex-col gap-2 text-white text-xs select-none transition-opacity duration-200 ${
+                  !isPlaying || isPlayerHovered || showSettingsMenu ? 'opacity-100' : 'opacity-90'
+                }`}
+              >
                 {/* Progress Slider (Scrubber) */}
                 <div
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                    if (videoRef.current) {
-                      const dur = duration || videoRef.current.duration || 600;
-                      const nextTime = ratio * dur;
+                    const dur = duration || videoRef.current?.duration || 600;
+                    const nextTime = ratio * dur;
+                    setCurrentTime(nextTime);
+                    if (isYouTubeVideo) {
+                      seekYouTube(nextTime, isPlaying);
+                    } else if (videoRef.current) {
                       videoRef.current.currentTime = nextTime;
-                      setCurrentTime(nextTime);
-                      sendWatchPartyPlayback('seek', nextTime);
                     }
+                    sendWatchPartyPlayback('seek', nextTime);
                   }}
                   className="group/scrubber w-full h-1.5 hover:h-2.5 rounded-full bg-white/20 transition-all cursor-pointer relative overflow-hidden"
                 >
@@ -2054,26 +2004,23 @@ export default function LearningWorkspace() {
 
                             {/* Tab 1: Chất Lượng Video */}
                             {settingsTab === 'quality' && (
-                              <div className="space-y-1">
-                                {[
-                                  { label: '1080p (FHD - Siêu Nét)', val: '1080p' },
-                                  { label: '720p (HD - Đề Xuất)', val: '720p' },
-                                  { label: '480p (SD - Tiết Kiệm)', val: '480p' },
-                                  { label: '360p (Mạng Chậm)', val: '360p' },
-                                  { label: 'Tự Động (Auto Adaptive)', val: 'Auto' },
-                                ].map((q) => (
-                                  <button
-                                    key={q.val}
-                                    onClick={() => handleQualitySelect(q.val)}
-                                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition cursor-pointer ${quality === q.val
-                                        ? 'bg-blue-600/30 text-blue-300 font-bold border border-blue-500/40'
-                                        : 'hover:bg-white/10 text-slate-300'
-                                      }`}
-                                  >
-                                    <span>{q.label}</span>
-                                    {quality === q.val && <Check className="w-4 h-4 text-blue-400" />}
-                                  </button>
-                                ))}
+                              <div className="space-y-1.5 text-slate-300">
+                                <div>Thông số nguồn: <strong className="text-white">{quality}</strong></div>
+                                {sourceDimensions?.height > 0 && (
+                                  <div>
+                                    Mức chất lượng:{' '}
+                                    <strong className="text-emerald-400">
+                                      {sourceDimensions.height >= 1080
+                                        ? '1080p (Full HD)'
+                                        : sourceDimensions.height >= 720
+                                          ? '720p (HD)'
+                                          : `${sourceDimensions.height}p`}
+                                    </strong>
+                                  </div>
+                                )}
+                                {bitrate > 0 && (
+                                  <div>Bitrate thực tế: <strong className="text-blue-300">{bitrate.toFixed(2)} Mbps</strong></div>
+                                )}
                               </div>
                             )}
 
@@ -2107,18 +2054,20 @@ export default function LearningWorkspace() {
                       )}
                     </div>
 
-                    {/* Picture in Picture */}
-                    <button
-                      onClick={togglePiP}
-                      className="p-1.5 rounded-full hover:bg-white/20 transition cursor-pointer text-slate-300 hover:text-white"
-                      title="Chế độ hình trong hình (Picture-in-Picture)"
-                    >
-                      <Tv className="w-4 h-4" />
-                    </button>
+                    {/* Picture in Picture (Native MP4 Stream) */}
+                    {!isYouTubeVideo && (
+                      <button
+                        onClick={togglePiP}
+                        className="p-1.5 rounded-full hover:bg-white/20 transition cursor-pointer text-slate-300 hover:text-white"
+                        title="Chế độ hình trong hình (Picture-in-Picture)"
+                      >
+                        <Tv className="w-4 h-4" />
+                      </button>
+                    )}
 
                     {/* Fullscreen */}
                     <button
-                      onClick={() => videoRef.current?.requestFullscreen?.()}
+                      onClick={toggleFullscreen}
                       className="p-1.5 rounded-full hover:bg-white/20 transition cursor-pointer"
                       title="Toàn màn hình (F)"
                     >
@@ -2140,7 +2089,7 @@ export default function LearningWorkspace() {
                   if (prevLesson?.id) {
                     navigate(
                       (prevLesson.lesson_type?.toLowerCase() === 'quiz' || prevLesson.type === 'quiz')
-                        ? `/quiz/${prevLesson.id}`
+                        ? `/quiz/lesson/${prevLesson.id}`
                         : `/learn/${prevLesson.id}`
                     );
                   }
@@ -2159,7 +2108,7 @@ export default function LearningWorkspace() {
                   if (nextLesson?.id) {
                     navigate(
                       (nextLesson.lesson_type?.toLowerCase() === 'quiz' || nextLesson.type === 'quiz')
-                        ? `/quiz/${nextLesson.id}`
+                        ? `/quiz/lesson/${nextLesson.id}`
                         : `/learn/${nextLesson.id}`
                     );
                   }
@@ -2172,6 +2121,22 @@ export default function LearningWorkspace() {
               </button>
             </div>
 
+            {duration > 7 * 3600 && (
+              <label className="text-xs text-slate-500">
+                Mốc thời lượng
+                <select className="ml-2 rounded border px-2 py-1" value="" onChange={(event) => {
+                  if (!event.target.value) return;
+                  const second = Number(event.target.value);
+                  if (isYouTubeVideo) seekYouTube(second, false);
+                  else if (videoRef.current) videoRef.current.currentTime = second;
+                }}>
+                  <option value="">Chọn mốc</option>
+                  {Array.from({ length: Math.min(48, Math.ceil(duration / 1800)) }, (_, index) => (
+                    <option key={index} value={index * 1800}>{Math.floor(index / 2)}:{index % 2 ? '30' : '00'}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             {/* Course Progress Indicator & Manual Completion Button */}
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full sm:w-auto justify-end">
               {progressLogged ? (
@@ -2179,7 +2144,7 @@ export default function LearningWorkspace() {
                   <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                   <span>Đã hoàn thành</span>
                 </div>
-              ) : (
+              ) : isReadingLesson ? (
                 <button
                   type="button"
                   disabled={completingLesson}
@@ -2192,8 +2157,12 @@ export default function LearningWorkspace() {
                   ) : (
                     <CheckCircle2 className="w-4 h-4" />
                   )}
-                  <span>Hoàn thành bài học</span>
+                  <span>Đánh dấu đã đọc</span>
                 </button>
+              ) : videoData?.lesson_type === 'VIDEO' && (
+                <span className="text-xs text-slate-500" title="Cần xem liên tục ít nhất 90% video">
+                  Đã xem xác nhận: {Math.floor(verifiedWatchSeconds / 60)}p {verifiedWatchSeconds % 60}s / {Math.floor((duration || 0) / 60)}p {(duration || 0) % 60}s (cần ≥ 90%)
+                </span>
               )}
 
               <div className="w-44 sm:w-52 text-right">
@@ -2273,11 +2242,12 @@ export default function LearningWorkspace() {
               ref={transcriptContainerRef}
               className="max-h-56 overflow-y-auto space-y-1.5 pr-2 scrollbar-thin text-xs"
             >
-              {videoData?.transcripts && videoData.transcripts.length > 0 ? (
+              {videoData?.transcripts?.some(item => transcriptLang === 'bilingual' || item[`text_${transcriptLang}`]) ? (
                 videoData.transcripts.map((item, idx) => {
+                  if (transcriptLang !== 'bilingual' && !item[`text_${transcriptLang}`]) return null;
                   const isActive = selectedTranscriptIndex === idx;
-                  const textEn = item.text_en || item.text || '';
-                  const textVi = item.text_vi || item.text || '';
+                  const textEn = item.text_en || '';
+                  const textVi = item.text_vi || '';
                   return (
                     <div
                       key={idx}
@@ -2317,7 +2287,7 @@ export default function LearningWorkspace() {
                 })
               ) : (
                 <p className="text-xs text-slate-400 py-3 text-center">
-                  Đang đồng bộ phụ đề thời gian thực từ cơ sở dữ liệu...
+                  Bài học chưa có phụ đề có mốc thời gian cho ngôn ngữ đã chọn.
                 </p>
               )}
             </div>
@@ -2335,7 +2305,7 @@ export default function LearningWorkspace() {
                   }`}
               >
                 <Headphones className="w-3.5 h-3.5" />
-                <span>AI Audio Podcast</span>
+                <span>{podcastLoading ? 'Đang tải podcast…' : 'Podcast bài học'}</span>
               </button>
 
               <button
@@ -2379,7 +2349,7 @@ export default function LearningWorkspace() {
                 <div className="space-y-4">
                   <audio
                     ref={audioRef}
-                    src={activePodcastAudioUrl}
+                    src={activePodcastAudioUrl || undefined}
                     preload="metadata"
                     onTimeUpdate={() => {
                       if (audioRef.current) {
@@ -2398,6 +2368,12 @@ export default function LearningWorkspace() {
                     }}
                     onError={() => {
                       setPodcastPlaying(false);
+                      if (!activePodcastAudioUrl) return;
+                      if (!podcastAutoRetriedRef.current) {
+                        podcastAutoRetriedRef.current = true;
+                        loadPodcast(podcastLang);
+                        return;
+                      }
                       setPodcastError('Không thể tải tệp âm thanh Podcast MP3 từ máy chủ.');
                     }}
                     className="hidden"
@@ -2450,6 +2426,7 @@ export default function LearningWorkspace() {
 
                       <button
                         type="button"
+                        disabled={podcastLoading}
                         onClick={togglePodcastPlay}
                         className="px-4 py-2 rounded-full bg-[#FF6A00] text-white text-xs font-bold hover:bg-[#EA580C] transition flex items-center gap-2 shadow-xs cursor-pointer"
                         title={podcastPlaying ? 'Tạm dừng podcast' : 'Phát Podcast MP3 chuẩn từ máy chủ'}
@@ -2523,7 +2500,7 @@ export default function LearningWorkspace() {
                         style={{
                           width: `${Math.min(
                             100,
-                            Math.max(0, (podcastCurrentTime / (podcastDuration || 180)) * 100)
+                            Math.max(0, (podcastCurrentTime / (podcastDuration || 0)) * 100)
                           ).toFixed(1)}%`,
                         }}
                       >
@@ -2551,7 +2528,7 @@ export default function LearningWorkspace() {
                         ))}
                       </div>
 
-                      <span>{formatSeconds(podcastDuration || 180)}</span>
+                      <span>{formatSeconds(podcastDuration || 0)}</span>
                     </div>
                   </div>
 
@@ -3189,7 +3166,7 @@ export default function LearningWorkspace() {
                 {courseTitle || 'Chương Trình Chuyên Sâu NexaLearn AI'}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-                Bạn đã hoàn thành xuất sắc toàn bộ bài giảng video và tiến độ đạt 100%. Chứng chỉ số kháng lượng tử NIST PQC của bạn đã sẵn sàng để kiểm tra và tải về.
+                Bạn đã hoàn thành xuất sắc toàn bộ bài giảng video và tiến độ đạt 100%. Chứng chỉ hoàn thành khóa học của bạn đã sẵn sàng để kiểm tra và tải về.
               </p>
             </div>
 
@@ -3199,8 +3176,8 @@ export default function LearningWorkspace() {
                 <span className="font-bold text-emerald-600 dark:text-emerald-400">100% Hoàn Tất</span>
               </div>
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span>Bảo mật chứng chỉ:</span>
-                <span className="font-bold text-indigo-600 dark:text-indigo-400">Chữ Ký Dilithium NIST Level 5</span>
+                <span>Xác thực chứng chỉ:</span>
+                <span className="font-bold text-indigo-600 dark:text-indigo-400">Mã tra cứu trên NexaLearn</span>
               </div>
             </div>
 
@@ -3217,12 +3194,12 @@ export default function LearningWorkspace() {
                 <span>Xem & Tải Chứng Chỉ</span>
               </button>
 
-              {resolvedQuizId && (
+              {(resolvedQuizId || resolvedQuizLessonId) && (
                 <button
                   type="button"
                   onClick={() => {
                     setShowCompletionModal(false);
-                    navigate(`/quiz/${resolvedQuizId}`);
+                    navigate(resolvedQuizId ? `/quiz/${resolvedQuizId}` : `/quiz/lesson/${resolvedQuizLessonId}`);
                   }}
                   className="w-full sm:flex-1 py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
                 >

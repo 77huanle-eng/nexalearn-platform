@@ -15,13 +15,13 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.realtime import event_hub
-from app.core.security import get_current_user, get_optional_current_user
+from app.core.plans import is_user_vip_active
+from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.assessment import Certificate, Quiz, QuizQuestion, QuizSubmission
 from app.models.audit_log import AuditLog
-from app.models.course import Course, CourseModule, Enrollment, Lesson
+from app.models.course import Course, CourseModule, Enrollment, Lesson, LessonType
 from app.models.user import User, UserRole
-from app.models.video import VideoProgress
 from app.services.course_service import CourseService
 from app.services.llm_service import LLMService
 from app.services.n8n_ai_bridge import trigger_n8n_claude
@@ -47,112 +47,58 @@ class ProctorLogRequest(BaseModel):
     image_media_type: Optional[str] = "image/jpeg"
 
 
-def _find_quiz_by_id_or_lesson(quiz_id: Any, db: Session) -> Optional[Quiz]:
-    """Tìm bài kiểm tra theo Quiz ID, hoặc Lesson ID, hoặc fallback về bài thi khả dụng đầu tiên."""
-    numeric_id = None
-    if quiz_id is not None:
-        try:
-            numeric_id = int(str(quiz_id).strip())
-        except (ValueError, TypeError):
-            numeric_id = None
-
-    if numeric_id is not None:
-        # 1. Tra theo Quiz ID trực tiếp
-        quiz = db.query(Quiz).filter(Quiz.id == numeric_id).first()
-        if quiz:
-            return quiz
-        # 2. Tra theo Lesson ID (khi frontend điều hướng /quiz/{lesson_id})
-        quiz = db.query(Quiz).filter(Quiz.lesson_id == numeric_id).first()
-        if quiz:
-            return quiz
-
-    # 3. Fallback bài kiểm tra khả dụng trong hệ thống để không bao giờ bị lỗi trắng trang 404
-    return db.query(Quiz).order_by(Quiz.id.asc()).first()
+def _quiz_by_id(quiz_id: int, db: Session) -> Quiz:
+    quiz = db.get(Quiz, quiz_id)
+    if quiz is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài kiểm tra.")
+    return quiz
 
 
-def _verify_quiz_enrollment(quiz: Quiz, user: Optional[User], db: Session) -> Optional[Course]:
-    """
-    Xác minh học viên đã đăng ký khóa học chứa bài quiz này.
-    Nếu user là None (khách vãng lai xem trước đề thi) -> cho phép xem đề thi.
-    Nếu học viên đã đăng nhập nhưng chưa đăng ký khóa học -> Tự động ghi danh (Auto-Enroll) ngay lập tức.
-    """
-    if user is None:
-        return None
-
-    is_admin = (
-        getattr(user, "role", None) == UserRole.ADMIN
-        or str(getattr(user, "role", "")).upper() == "ADMIN"
+def _verify_quiz_enrollment(quiz: Quiz, user: User, db: Session) -> Course:
+    course = (
+        db.query(Course).join(CourseModule, CourseModule.course_id == Course.id)
+        .join(Lesson, Lesson.module_id == CourseModule.id)
+        .filter(Lesson.id == quiz.lesson_id, Lesson.lesson_type == LessonType.QUIZ).first()
     )
-    if is_admin or getattr(quiz, "id", None) == 1:
-        return None
+    if course is None:
+        raise HTTPException(status_code=404, detail="Bài kiểm tra chưa được gắn với bài học hợp lệ.")
+    if user.role == UserRole.ADMIN or course.instructor_id == user.id:
+        return course
 
-    if not quiz.lesson_id:
-        return None
-
-    lesson = db.query(Lesson).filter(Lesson.id == quiz.lesson_id).first()
-    if not lesson or not lesson.module_id:
-        return None
-
-    module = db.query(CourseModule).filter(CourseModule.id == lesson.module_id).first()
-    if not module or not module.course_id:
-        return None
-
-    course = db.query(Course).filter(Course.id == module.course_id).first()
-    if not course:
-        return None
-
-    enrollment = (
-        db.query(Enrollment)
-        .filter(
-            Enrollment.user_id == user.id,
-            Enrollment.course_id == course.id,
-        )
-        .first()
-    )
-    if not enrollment:
-        # Tự động ghi danh học viên vào khóa học để họ có thể học và làm bài ngay lập tức
-        try:
-            enrollment = Enrollment(
-                user_id=user.id,
-                course_id=course.id,
-                status="ACTIVE",
-                progress_percent=0,
-                enrolled_at=datetime.now(timezone.utc),
-            )
-            db.add(enrollment)
-            db.commit()
-            db.refresh(enrollment)
-        except Exception as e:
-            db.rollback()
-            logger.warning(f"Auto-enrollment fallback: {e}")
-    elif enrollment.status != "ACTIVE" and enrollment.status != "COMPLETED":
-        enrollment.status = "ACTIVE"
-        db.commit()
-
+    enrollment = db.query(Enrollment.id).filter(
+        Enrollment.user_id == user.id, Enrollment.course_id == course.id,
+        Enrollment.status.in_(["ACTIVE", "COMPLETED"]),
+    ).first()
+    if not enrollment and not (course.is_free or is_user_vip_active(user)):
+        raise HTTPException(status_code=403, detail="Bạn cần ghi danh khóa học trước khi làm bài kiểm tra.")
     return course
+
+
+@router.get("/by-lesson/{lesson_id}")
+def get_quiz_for_lesson(
+    lesson_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    quiz = db.query(Quiz).filter(Quiz.lesson_id == lesson_id).order_by(Quiz.id).first()
+    if quiz is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài kiểm tra cho bài học này.")
+    return _quiz_details(quiz, current_user, db)
 
 
 @router.get("/{quiz_id}")
 def get_quiz_detail(
-    quiz_id: str,
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    quiz_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Lấy thông tin đề kiểm tra và danh sách câu hỏi.
-    Hỗ trợ tìm theo Quiz ID hoặc Lesson ID, ẩn đáp án đúng với học viên.
-    Khách chưa đăng nhập vẫn có thể xem cấu trúc và nội dung câu hỏi.
-    """
-    quiz = _find_quiz_by_id_or_lesson(quiz_id, db)
-    if not quiz:
-        raise HTTPException(status_code=404, detail="Không tìm thấy bài kiểm tra trên hệ thống")
-    _verify_quiz_enrollment(quiz, current_user, db)
+    return _quiz_details(_quiz_by_id(quiz_id, db), current_user, db)
 
+
+def _quiz_details(quiz: Quiz, current_user: User, db: Session):
+    course = _verify_quiz_enrollment(quiz, current_user, db)
     questions = db.query(QuizQuestion).filter(QuizQuestion.quiz_id == quiz.id).all()
-    is_staff = (
-        current_user is not None
-        and current_user.role in [UserRole.ADMIN, UserRole.INSTRUCTOR]
-    )
+    is_staff = current_user.role == UserRole.ADMIN or course.instructor_id == current_user.id
 
     question_list = []
     for q in questions:
@@ -179,7 +125,9 @@ def get_quiz_detail(
     return {
         "id": quiz.id,
         "title": quiz.title,
-        "passing_score_percent": quiz.passing_score_percent,
+        "passing_score_percent": max(80, quiz.passing_score_percent or 80),
+        "course_id": course.id,
+        "lesson_id": quiz.lesson_id,
         "total_questions": len(questions),
         "questions": question_list,
     }
@@ -187,7 +135,7 @@ def get_quiz_detail(
 
 @router.post("/{quiz_id}/submit")
 def submit_quiz(
-    quiz_id: str,
+    quiz_id: int,
     req: QuizSubmitRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -195,20 +143,27 @@ def submit_quiz(
     """
     Nộp bài làm trắc nghiệm (chống trùng lặp question_id), chấm điểm và cấp chứng chỉ nếu đủ điều kiện.
     """
-    quiz = _find_quiz_by_id_or_lesson(quiz_id, db)
-    if not quiz:
-        raise HTTPException(status_code=404, detail="Không tìm thấy bài kiểm tra trên hệ thống")
-    _verify_quiz_enrollment(quiz, current_user, db)
-
+    quiz = _quiz_by_id(quiz_id, db)
+    course = _verify_quiz_enrollment(quiz, current_user, db)
     questions = db.query(QuizQuestion).filter(QuizQuestion.quiz_id == quiz.id).all()
     if not questions:
         raise HTTPException(status_code=400, detail="Bài kiểm tra chưa có câu hỏi")
 
+    question_map = {question.id: question for question in questions}
     correct_map = {q.id: (q.correct_option_index, q.explanation) for q in questions}
-
-    # Khử trùng lặp câu trả lời theo question_id (lấy lựa chọn cuối cùng cho mỗi câu hỏi)
     dedup_answers: Dict[int, int] = {}
     for item in req.answers:
+        question = question_map.get(item.question_id)
+        if question is None or item.question_id in dedup_answers:
+            raise HTTPException(status_code=422, detail="Câu hỏi không thuộc đề thi hoặc bị gửi trùng.")
+        options = question.options
+        if isinstance(options, str):
+            try:
+                options = json.loads(options)
+            except ValueError:
+                options = []
+        if not isinstance(options, list) or not 0 <= item.selected_option_index < len(options):
+            raise HTTPException(status_code=422, detail="Lựa chọn cho câu hỏi không hợp lệ.")
         dedup_answers[item.question_id] = item.selected_option_index
 
     correct_count = 0
@@ -230,13 +185,18 @@ def submit_quiz(
 
     total_q = len(questions)
     score_percent = round((correct_count / total_q) * 100, 2)
-    is_passed = score_percent >= quiz.passing_score_percent
+    passing_score = max(80, quiz.passing_score_percent or 80)
+    is_passed = score_percent >= passing_score
+    db.query(User.id).filter(User.id == current_user.id).with_for_update().one()
+    already_passed = db.query(QuizSubmission.id).filter(
+        QuizSubmission.user_id == current_user.id, QuizSubmission.quiz_id == quiz.id,
+        QuizSubmission.is_passed.is_(True),
+    ).with_for_update().first()
+    if course.is_free or is_user_vip_active(current_user):
+        CourseService.ensure_enrollment(db, current_user.id, course.id, commit=False)
 
     submission = QuizSubmission(
-        quiz_id=quiz.id,
-        user_id=current_user.id,
-        score_percent=score_percent,
-        is_passed=is_passed,
+        quiz_id=quiz.id, user_id=current_user.id, score_percent=score_percent, is_passed=is_passed,
     )
     db.add(submission)
     db.commit()
@@ -244,49 +204,15 @@ def submit_quiz(
 
     issued_cert = None
     sync_res = None
-    lesson = db.query(Lesson).filter(Lesson.id == quiz.lesson_id).first()
-    if is_passed:
-        if lesson:
-            vp = (
-                db.query(VideoProgress)
-                .filter(VideoProgress.user_id == current_user.id, VideoProgress.lesson_id == lesson.id)
-                .first()
-            )
-            if not vp:
-                vp = VideoProgress(
-                    user_id=current_user.id,
-                    lesson_id=lesson.id,
-                    last_position_seconds=int(lesson.duration_seconds or 0),
-                    is_completed=True,
-                )
-                db.add(vp)
-            else:
-                vp.is_completed = True
-            db.commit()
-
-        course_id = None
-        if lesson and lesson.module_id:
-            module = db.query(CourseModule).filter(CourseModule.id == lesson.module_id).first()
-            if module and module.course_id:
-                course_id = module.course_id
-
-        is_final_exam = False
-        if course_id:
-            progress = CourseService.calculate_course_progress(db, current_user.id, course_id)
-            if progress.get("is_completed"):
-                is_final_exam = True
-
+    if is_passed and not already_passed:
         sync_res = CourseService.sync_enrollment_and_rewards(
-            db=db,
-            user_id=current_user.id,
-            course_id=course_id,
-            activity_type="QUIZ_PASS",
-            lesson_id=lesson.id if lesson else None,
-            score=float(score_percent),
+            db=db, user_id=current_user.id, course_id=course.id, activity_type="QUIZ_PASS",
+            lesson_id=quiz.lesson_id, score=score_percent,
             metadata_json={"quiz_id": quiz.id, "quiz_title": quiz.title},
-            passed_final_exam=is_final_exam,
         )
-        issued_cert = sync_res.get("certificate")
+        issued_cert = (sync_res or {}).get("certificate")
+    elif is_passed:
+        issued_cert = CourseService.issue_certificate_if_eligible(db, current_user.id, course.id)
 
     event_hub.publish_user_sync(
         current_user.id,
@@ -304,7 +230,7 @@ def submit_quiz(
     return {
         "submission_id": submission.id,
         "score_percent": float(score_percent),
-        "passing_score_percent": quiz.passing_score_percent,
+        "passing_score_percent": passing_score,
         "is_passed": is_passed,
         "correct_answers": correct_count,
         "total_questions": total_q,
@@ -347,7 +273,7 @@ def _parse_proctor_json(raw_text: str) -> Optional[Dict[str, Any]]:
 
 @router.post("/{quiz_id}/proctor-log")
 def log_proctor_event(
-    quiz_id: str,
+    quiz_id: int,
     req: ProctorLogRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -356,9 +282,8 @@ def log_proctor_event(
     Ghi nhận và xác thực cảnh báo AI Proctoring.
     Kiểm tra quiz_id tồn tại (404 nếu thiếu) và trả về verdict='UNVERIFIED' khi AI Vision degraded.
     """
-    quiz = _find_quiz_by_id_or_lesson(quiz_id, db)
-    if not quiz:
-        raise HTTPException(status_code=404, detail=f"Không tìm thấy bài kiểm tra #{quiz_id}.")
+    quiz = _quiz_by_id(quiz_id, db)
+    _verify_quiz_enrollment(quiz, current_user, db)
     _verify_quiz_enrollment(quiz, current_user, db)
 
     verdict = "WARNING"
@@ -539,7 +464,9 @@ def download_certificate(
 
     role_val = getattr(current_user, "role", None)
     role_upper = str(role_val.value if hasattr(role_val, "value") else role_val).upper()
-    if cert.user_id != current_user.id and role_upper not in ("ADMIN", "INSTRUCTOR"):
+    course = db.get(Course, cert.course_id)
+    is_course_instructor = course is not None and course.instructor_id == current_user.id
+    if cert.user_id != current_user.id and role_upper != "ADMIN" and not is_course_instructor:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Bạn không có quyền tải chứng chỉ này.",
@@ -564,3 +491,16 @@ def download_certificate(
         filename=f"Certificate_{cert.certificate_code}.pdf",
         media_type="application/pdf",
     )
+
+
+@router.get("/certificates/verify/{code}")
+def verify_certificate(code: str, db: Session = Depends(get_db)):
+    cert = db.query(Certificate).filter(Certificate.certificate_code == code.upper()).first()
+    if cert is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy chứng chỉ.")
+    user = db.get(User, cert.user_id)
+    course = db.get(Course, cert.course_id)
+    if user is None or course is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hồ sơ chứng chỉ.")
+    return {"code": cert.certificate_code, "student_name": user.full_name,
+            "course_title": course.title, "issued_at": cert.issued_at}

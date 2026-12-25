@@ -242,11 +242,11 @@ Given total budget M, select projects to maximize profit without exceeding M.`,
       jp: `達成可能な最大総利益を出力してください。`,
     },
     sampleInput: `4 50\n20 60\n10 30\n30 120\n15 40`,
-    sampleOutput: `190`,
+    sampleOutput: `180`,
     explanation: {
-      vi: `Chọn dự án 2 (10, 30) và dự án 3 (30, 120) cùng dự án khác, tổng vốn <= 50 và lợi nhuận cực đại 190.`,
-      en: `Choose optimal combination with total cost <= 50 yielding maximal profit 190.`,
-      jp: `資本合計50以下で最大利益190を達成する最適なプロジェクトを選択。`,
+      vi: `Chọn dự án 1 (vốn 20, lợi nhuận 60) và dự án 3 (vốn 30, lợi nhuận 120) cho tổng vốn 50 <= 50 và lợi nhuận cực đại 180.`,
+      en: `Choose project 1 (cost 20, profit 60) and project 3 (cost 30, profit 120): total cost 50 <= 50, max profit 180.`,
+      jp: `プロジェクト1 (20, 60) とプロジェクト3 (30, 120) を選ぶと総コスト50以下で最大利益180になります。`,
     },
     solutions: {
       python: `import sys

@@ -96,18 +96,22 @@ export default function ProblemBankView({
     };
   }, [problems, solvedSet]);
 
-  // Dynamic tags with actual counts
+  // Dynamic tags with actual counts (deduplicated per problem so total topics align with problem count)
   const tagList = useMemo(() => {
     const counts = {};
     problems.forEach((p) => {
+      const uniqueTopics = new Set();
       if (Array.isArray(p.tags)) {
         p.tags.forEach((t) => {
-          counts[t] = (counts[t] || 0) + 1;
+          if (t) uniqueTopics.add(t);
         });
       }
-      if (p.category) {
-        counts[p.category] = (counts[p.category] || 0) + 1;
+      if (p.category && uniqueTopics.size === 0) {
+        uniqueTopics.add(p.category);
       }
+      uniqueTopics.forEach((topic) => {
+        counts[topic] = (counts[topic] || 0) + 1;
+      });
     });
 
     const dynamic = [

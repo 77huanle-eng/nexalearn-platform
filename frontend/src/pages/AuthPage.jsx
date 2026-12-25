@@ -21,7 +21,10 @@ import {
 export default function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTarget = location.state?.from?.pathname || '/';
+  const previous = location.state?.from;
+  const redirectTarget = previous?.pathname?.startsWith('/') && !previous.pathname.startsWith('//')
+    ? `${previous.pathname}${previous.search || ''}${previous.hash || ''}`
+    : '/';
   const { setAuth, addToast } = useAppStore();
 
   const [isLoginTab, setIsLoginTab] = useState(true);
@@ -248,7 +251,7 @@ export default function AuthPage() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 required
-                minLength={6}
+                minLength={isLoginTab ? undefined : 12}
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

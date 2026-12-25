@@ -1052,11 +1052,11 @@ export default function StudentProfilePage() {
           </div>
         </div>
 
-        {/* Card 2: Chứng Chỉ PQC Đạt Được */}
+        {/* Card 2: Chứng chỉ hoàn thành */}
         <div className="w-[230px] shrink-0 snap-start sm:w-auto sm:shrink bg-white dark:bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-700 shadow-sm hover:shadow-md transition">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Chứng Chỉ PQC Đạt Được
+              Chứng chỉ hoàn thành
             </span>
             <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400">
               <Award className="w-4 h-4" />
@@ -1067,7 +1067,7 @@ export default function StudentProfilePage() {
           </div>
           <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>NIST PQC Dilithium-5 Verified</span>
+            <span>Do NexaLearn ghi nhận</span>
           </div>
         </div>
 
@@ -1116,7 +1116,7 @@ export default function StudentProfilePage() {
         {[
           { id: 'overview', label: '1. Tổng Quan & Liên Hệ', icon: UserCheck },
           { id: 'courses', label: '2. Khóa Học Theo Học', icon: BookOpen },
-          { id: 'certificates', label: '3. Kho Chứng Chỉ & PQC', icon: Award },
+          { id: 'certificates', label: '3. Chứng chỉ đã cấp', icon: Award },
           { id: 'analytics', label: '4. Biểu Đồ Năng Lực AI', icon: TrendingUp },
           { id: 'edit', label: '5. Sửa Hồ Sơ & Thông Báo', icon: Save },
           { id: 'payment_methods', label: '6. Ví Học Viên & Nạp / Rút Tiền', icon: Wallet },
@@ -1190,7 +1190,7 @@ export default function StudentProfilePage() {
                         <button
                           onClick={() => handleCopy(p.learner_id, 'learner_id')}
                           className="p-1 rounded text-slate-400 hover:text-blue-600 transition cursor-pointer"
-                          title="Sao chép mã học viên để tra cứu PQC"
+                          title="Sao chép mã học viên"
                         >
                           {copiedField === 'learner_id' ? (
                             <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -1798,7 +1798,7 @@ export default function StudentProfilePage() {
                         className="flex-1 py-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 text-purple-700 dark:text-purple-300 text-xs font-bold flex items-center justify-center gap-1.5 transition"
                       >
                         <Award className="w-4 h-4" />
-                        <span>Xem Chứng Chỉ PQC</span>
+                        <span>Xem chứng chỉ</span>
                       </button>
                     ) : (
                       <>
@@ -1838,7 +1838,7 @@ export default function StudentProfilePage() {
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 3: KHO CHỨNG CHỈ (NIST PQC & QUỐC TẾ)                                 */}
+      {/* TAB 3: KHO CHỨNG CHỈ HOÀN THÀNH KHÓA HỌC                                  */}
       {/* ========================================================================= */}
       {activeTab === 'certificates' && (
         <div className="space-y-6">
@@ -1850,10 +1850,10 @@ export default function StudentProfilePage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Kho Văn Bằng & Chứng Chỉ Kháng Lượng Tử (NIST PQC)
+                    Chứng chỉ hoàn thành trên NexaLearn
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Toàn bộ chứng chỉ được bảo vệ bởi thuật toán chữ ký hậu lượng tử CRYSTALS-Dilithium
+                    Tra cứu chứng chỉ theo mã xác thực trên NexaLearn.
                   </p>
                 </div>
               </div>
@@ -1921,7 +1921,7 @@ export default function StudentProfilePage() {
                       <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 font-semibold">
                         <span className="flex items-center gap-1">
                           <Lock className="w-3 h-3 text-purple-500" />
-                          {cert.signature_algo}
+                          Chứng chỉ hoàn thành
                         </span>
                         <span className="text-emerald-600 dark:text-emerald-400 font-bold">✓ VERIFIED</span>
                       </div>
@@ -2858,7 +2858,7 @@ export default function StudentProfilePage() {
       )}
 
       {/* ========================================================================= */}
-      {/* 3. MODAL XEM CHI TIẾT VĂN BẰNG CHỨNG CHỈ (PQC DILITHIUM-5)               */}
+      {/* 3. MODAL XEM CHI TIẾT VĂN BẰNG CHỨNG CHỈ                                  */}
       {/* ========================================================================= */}
       {selectedCert && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
@@ -2906,15 +2906,12 @@ export default function StudentProfilePage() {
                 <span>Xếp loại: <strong className="text-emerald-600">{selectedCert.grade}</strong></span>
               </div>
 
-              {/* Cryptographic Dilithium-5 Proof */}
-              <div className="p-3 rounded-xl bg-slate-900 text-slate-200 text-[10px] font-mono text-left space-y-1 mt-4">
-                <div className="text-purple-400 font-bold">
-                  [PQC SIGNATURE ALGORITHM]: {selectedCert.signature_algo}
-                </div>
-                <div className="text-slate-400 truncate">
-                  SHA256: {selectedCert.hash_sha256}
-                </div>
-              </div>
+              {selectedCert.code && (
+                <a className="inline-block text-sm underline" href={`/verify/${encodeURIComponent(selectedCert.code)}`}>
+                  Xác thực chứng chỉ NexaLearn
+                </a>
+              )}
+
             </div>
 
             {/* Modal Actions */}

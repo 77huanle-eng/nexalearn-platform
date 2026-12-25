@@ -17,28 +17,16 @@ axiosClient.interceptors.request.use(
     const token = localStorage.getItem('access_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    } else {
+      delete config.headers.Authorization;
     }
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Mutex Token Refresh Queue
-let isRefreshing = false;
-let failedQueue = [];
+let refreshRequest = null;
 
-const processQueue = (error, token = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-};
-
-// Response Interceptor: Auto UTF-8 Mojibake Repair & Handle 401 Mutex Refresh
 axiosClient.interceptors.response.use(
   (response) => {
     if (response?.data && response.config?.responseType !== 'blob') {
@@ -47,52 +35,66 @@ axiosClient.interceptors.response.use(
     return response;
   },
   async (error) => {
-    const originalRequest = error.config;
-
-    // Handle 401 Unauthorized
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-            return axiosClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      const refreshToken = localStorage.getItem('refresh_token');
-      if (refreshToken) {
-        try {
-          const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-            refresh_token: refreshToken,
-          });
-          const { access_token, refresh_token: rotatedRefreshToken } = res.data;
-          localStorage.setItem('access_token', access_token);
-          if (rotatedRefreshToken) {
-            localStorage.setItem('refresh_token', rotatedRefreshToken);
-          }
-          axiosClient.defaults.headers.common.Authorization = `Bearer ${access_token}`;
-          processQueue(null, access_token);
-          return axiosClient(originalRequest);
-        } catch (refreshErr) {
-          processQueue(refreshErr, null);
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
-          return Promise.reject(refreshErr);
-        } finally {
-          isRefreshing = false;
-        }
-      } else {
-        isRefreshing = false;
-      }
+    const request = error.config;
+    const method = String(request?.method || 'get').toUpperCase();
+    const isTransient = !error.response || [502, 503, 504].includes(error.response.status);
+    if (
+      request &&
+      method === 'GET' &&
+      isTransient &&
+      (request._transientRetryCount || 0) < 2 &&
+      !/^\/?(?:auth\/(?:login|register|refresh)|health)(?:$|[/?])/.test(request.url || '')
+    ) {
+      request._transientRetryCount = (request._transientRetryCount || 0) + 1;
+      await new Promise((resolve) => setTimeout(resolve, 400 * request._transientRetryCount));
+      return axiosClient(request);
     }
 
-    return Promise.reject(error);
+    if (error.response?.status !== 401 || !request || request._retry
+        || /^\/auth\/(?:login|register|refresh)(?:$|[/?])/.test(request.url || '')) {
+      throw error;
+    }
+
+    const refreshToken = localStorage.getItem('refresh_token');
+    const currentToken = localStorage.getItem('access_token');
+    if (currentToken && request.headers?.Authorization && request.headers.Authorization !== `Bearer ${currentToken}`) {
+      request._retry = true;
+      return axiosClient(request);
+    }
+    if (!refreshToken) throw error;
+
+    request._retry = true;
+    if (refreshRequest?.key !== refreshToken) {
+      const pending = { key: refreshToken };
+      const startedWith = currentToken;
+      refreshRequest = pending;
+      pending.promise = axios.post(`${API_BASE_URL}/auth/refresh`, { refresh_token: refreshToken }, { timeout: 15000 })
+        .then(({ data }) => {
+          if (localStorage.getItem('refresh_token') !== refreshToken) throw error;
+          localStorage.setItem('access_token', data.access_token);
+          if (data.refresh_token) localStorage.setItem('refresh_token', data.refresh_token);
+          window.dispatchEvent(new CustomEvent('nexalearn-session-refreshed', { detail: data.access_token }));
+          return data.access_token;
+        })
+        .catch((refreshError) => {
+          if ([400, 401, 403].includes(refreshError.response?.status)
+              && localStorage.getItem('refresh_token') === refreshToken
+              && localStorage.getItem('access_token') === startedWith) {
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('refresh_token');
+            delete axiosClient.defaults.headers.common.Authorization;
+            window.dispatchEvent(new Event('nexalearn-session-expired'));
+          }
+          throw refreshError;
+        })
+        .finally(() => {
+          if (refreshRequest === pending) refreshRequest = null;
+        });
+    }
+    const nextToken = await refreshRequest.promise;
+    if (localStorage.getItem('access_token') !== nextToken) throw error;
+    request.headers.Authorization = `Bearer ${nextToken}`;
+    return axiosClient(request);
   }
 );
 
@@ -121,6 +123,9 @@ export function parseFastAPIError(error) {
     if (data.message) {
       return data.message;
     }
+  }
+  if ([502, 503, 504].includes(error.response?.status)) {
+    return `Máy chủ hoặc dịch vụ tạm thời gián đoạn (HTTP ${error.response.status}). Vui lòng thử lại sau.`;
   }
   if (error.response?.status === 500) {
     return 'Máy chủ đang xử lý yêu cầu hoặc gặp sự cố tạm thời. Vui lòng thử lại sau.';

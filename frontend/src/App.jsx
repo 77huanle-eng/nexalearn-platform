@@ -12,6 +12,8 @@ import CatalogPage from './pages/CatalogPage';
 import CourseDetailPage from './pages/CourseDetailPage';
 import LearningWorkspace from './pages/LearningWorkspace';
 import QuizPage from './pages/QuizPage';
+import AccountPolicyPage from './pages/AccountPolicyPage';
+import CertificateVerificationPage from './pages/CertificateVerificationPage';
 import ForumPage from './pages/ForumPage';
 import StudentProfilePage from './pages/StudentProfilePage';
 import DegreesPage from './pages/DegreesPage';
@@ -25,19 +27,17 @@ import HelpCenterPage from './pages/HelpCenterPage';
 import { useAppStore } from './store/useAppStore';
 
 function HomeRoute() {
-  const { isAuthenticated, user } = useAppStore();
+  const { isAuthenticated, user, isAuthInitialized } = useAppStore();
+  if (!isAuthInitialized) {
+    return (
+      <div className="min-h-[60vh] grid place-items-center" role="status">
+        Đang khôi phục phiên đăng nhập…
+      </div>
+    );
+  }
   // Khách (chưa đăng nhập) vào trang chủ sẽ thấy CatalogPage (Khám phá danh mục)
   // Chỉ học viên đã đăng nhập thành công mới thấy UserDashboardPage
   return (isAuthenticated && user) ? <UserDashboardPage /> : <CatalogPage />;
-}
-
-function ProtectedDashboardRoute() {
-  const { isAuthenticated, user } = useAppStore();
-  // Khách truy cập trực tiếp /dashboard sẽ được chuyển hướng về trang Catalog
-  if (!isAuthenticated || !user) {
-    return <Navigate to="/catalog" replace />;
-  }
-  return <UserDashboardPage />;
 }
 
 // 2. Phân hệ AI Agents & Công nghệ Đột Phá
@@ -56,7 +56,6 @@ export default function App() {
         <Route path="/" element={<Layout />}>
           {/* Default Catalog Route */}
           <Route index element={<HomeRoute />} />
-          <Route path="dashboard" element={<ProtectedDashboardRoute />} />
           <Route path="catalog" element={<CatalogPage />} />
           <Route path="courses" element={<CatalogPage />} />
           <Route path="explore" element={<CatalogPage />} />
@@ -68,6 +67,10 @@ export default function App() {
           <Route path="oauth/callback" element={<OAuthCallbackPage />} />
 
           {/* E-Learning & LMS Public Detail + Info Routes */}
+          <Route path="verify-email" element={<AccountPolicyPage />} />
+          <Route path="privacy" element={<AccountPolicyPage />} />
+          <Route path="terms" element={<AccountPolicyPage />} />
+          <Route path="verify/:code" element={<CertificateVerificationPage />} />
           <Route path="courses/:id" element={<CourseDetailPage />} />
           <Route path="updates" element={<UpdatesPage />} />
           <Route path="help" element={<HelpCenterPage />} />
@@ -86,6 +89,7 @@ export default function App() {
 
           {/* Authenticated Student & Workspace Protected Routes */}
           <Route element={<ProtectedRoute />}>
+            <Route path="dashboard" element={<UserDashboardPage />} />
             <Route path="checkout" element={<CheckoutPage />} />
             <Route path="settings" element={<AccountSettingsPage />} />
             <Route path="account-settings" element={<AccountSettingsPage />} />
@@ -93,10 +97,11 @@ export default function App() {
             <Route path="my-courses" element={<MyCoursesPage />} />
             <Route path="profile" element={<StudentProfilePage />} />
             <Route path="student-profile" element={<StudentProfilePage />} />
-            <Route path="learn" element={<LearningWorkspace />} />
+            <Route path="learn" element={<Navigate to="/my-courses" replace />} />
             <Route path="learn/:lessonId" element={<LearningWorkspace />} />
             <Route path="quiz" element={<QuizPage />} />
             <Route path="quiz/:id" element={<QuizPage />} />
+            <Route path="quiz/lesson/:lessonId" element={<QuizPage />} />
             <Route path="thesis-generator" element={<ThesisGeneratorPage />} />
             <Route path="thesis" element={<ThesisGeneratorPage />} />
           </Route>

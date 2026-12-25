@@ -2,6 +2,10 @@ import axiosClient, { normalizeData, downloadBlob } from './axiosClient';
 
 // ==================== 1. AUTHENTICATION & PREFERENCES ====================
 export const authApi = {
+  requestEmailVerification: async () => {
+    const res = await axiosClient.post('/auth/email/verification/request');
+    return res.data;
+  },
   register: async (payload) => {
     const res = await axiosClient.post('/auth/register', payload);
     return res.data;
@@ -138,6 +142,10 @@ export const coursesApi = {
 
 // ==================== 2B. PAYMENT, ORDERS & WALLET ====================
 export const paymentApi = {
+  getPlans: async () => {
+    const res = await axiosClient.get('/payment/plans');
+    return res.data;
+  },
   createOrder: async (payload) => {
     const res = await axiosClient.post('/payment/create-order', payload);
     return res.data;
@@ -186,13 +194,14 @@ export const walletApi = {
 // ==================== 3. LESSONS & VIDEOS ====================
 export const videoApi = {
   getVideoDetail: async (lessonId) => {
-    const res = await axiosClient.get(`/videos/lessons/${lessonId}`);
+    const res = await axiosClient.get(`/videos/lessons/${lessonId}`, { timeout: 15000 });
     return normalizeData(res);
   },
-  updateProgress: async (lessonId, secondsWatched, percentage) => {
+  updateProgress: async (lessonId, position, options = {}) => {
     const res = await axiosClient.post(`/videos/lessons/${lessonId}/progress`, {
-      seconds_watched: secondsWatched,
-      progress_percentage: percentage,
+      last_position_seconds: position,
+      playback_heartbeat: options.playback === true,
+      is_completed: options.completeReading === true,
     });
     return res.data;
   },
@@ -200,6 +209,14 @@ export const videoApi = {
 
 // ==================== 4. QUIZZES & CERTIFICATES ====================
 export const quizApi = {
+  getQuizByLesson: async (lessonId) => {
+    const res = await axiosClient.get(`/quizzes/by-lesson/${lessonId}`);
+    return normalizeData(res);
+  },
+  verifyCertificate: async (code) => {
+    const res = await axiosClient.get(`/quizzes/certificates/verify/${encodeURIComponent(code)}`);
+    return res.data;
+  },
   getQuiz: async (quizId) => {
     const res = await axiosClient.get(`/quizzes/${quizId}`);
     return normalizeData(res);
@@ -221,7 +238,7 @@ export const quizApi = {
     return res.data;
   },
   downloadCertificatePdf: async (certId = 1) => {
-    return downloadBlob(`/quizzes/certificate/${certId}/download`, 'NIST_PQC_Verified_Certificate.pdf');
+    return downloadBlob(`/quizzes/certificate/${certId}/download`, `NexaLearn_Certificate_${certId}.pdf`);
   },
 };
 
@@ -289,6 +306,10 @@ export const forumsApi = forumApi;
 
 // ==================== 7. CODE SANDBOX ====================
 export const sandboxApi = {
+  getHealth: async () => {
+    const res = await axiosClient.get('/sandbox/health');
+    return res.data;
+  },
   executeCode: async (code, testCases = null) => {
     const payload =
       code && typeof code === 'object'

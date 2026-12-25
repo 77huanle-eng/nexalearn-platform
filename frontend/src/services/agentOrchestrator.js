@@ -66,7 +66,7 @@ export const AutonomousCurriculumAgent = {
       return rawCourses.map((c) => deepFixUtf8(this.normalizeCourseItem(c, normLang)));
     } catch (err) {
       console.warn('[CurriculumAgent] Backend query failed:', err);
-      return [];
+      throw err;
     }
   },
 

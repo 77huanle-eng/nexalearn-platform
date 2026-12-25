@@ -25,6 +25,7 @@ DEFAULT_WEBINARS: List[Dict[str, Any]] = [
     {
         "id": "webinar-1",
         "type": "live",
+        "scheduled_at": "2026-11-12T12:30:00Z",
         "tag": "TRỰC TIẾP (LIVE WEBINAR)",
         "date": "19:30 - Thứ Tư, 12 Tháng 11, 2026",
         "title": "Quy trình Tuyển sinh & Cơ hội Học bổng iMBA University of Illinois",
@@ -35,6 +36,7 @@ DEFAULT_WEBINARS: List[Dict[str, Any]] = [
     {
         "id": "webinar-2",
         "type": "live",
+        "scheduled_at": "2026-11-15T13:00:00Z",
         "tag": "TRỰC TIẾP (LIVE WEBINAR)",
         "date": "20:00 - Thứ Bảy, 15 Tháng 11, 2026",
         "title": "Nhận học theo năng lực: Học Thạc sĩ Khoa học Dữ liệu không cần GRE/GMAT",
@@ -45,6 +47,7 @@ DEFAULT_WEBINARS: List[Dict[str, Any]] = [
     {
         "id": "webinar-3",
         "type": "recorded",
+        "scheduled_at": None,
         "tag": "VIDEO THÔNG TIN ĐÃ GHI HÌNH",
         "date": "Thời lượng: 45 Phút • Xem theo nhu cầu",
         "title": "Trải nghiệm học Cử nhân Khoa học Máy tính University of London",
@@ -216,12 +219,12 @@ def create_degree_inquiry(
             </div>
         </div>
         <div style="margin-bottom: 24px;">
-            <h3 style="color: #0f172a; font-size: 14px; margin: 0 0 8px 0;">Ưu Điểm Vượt Trội Của Chương Trình:</h3>
+            <h3 style="color: #0f172a; font-size: 14px; margin: 0 0 8px 0;">Thông Tin Chương Trình (Mô phỏng đồ án):</h3>
             <ul style="color: #475569; font-size: 13px; line-height: 1.8; margin: 0; padding-left: 20px;">
-                <li>Bằng cấp chính quy được công nhận toàn cầu (chuẩn kiểm định ABET, AACSB, WASC).</li>
-                <li>Học trực tuyến linh hoạt 100%, tiết kiệm đến 60% chi phí ăn ở và học phí.</li>
-                <li>Toàn bộ văn bằng số được bảo mật chữ ký lượng tử <strong>NIST PQC (CRYSTALS-Dilithium)</strong>.</li>
-                <li>Hỗ trợ học tập 24/7 cùng Gia sư AI Agent và Cố vấn học thuật chuyên nghiệp.</li>
+                <li>Nội dung chương trình đại học quốc tế được trình bày nhằm minh họa cho hệ thống đồ án NexaLearn.</li>
+                <li>Học trực tuyến linh hoạt theo lộ trình từng học phần.</li>
+                <li>Chứng chỉ hoàn thành trên NexaLearn đi kèm mã tra cứu và liên kết xác thực trực tuyến.</li>
+                <li>Hỗ trợ học tập cùng Trợ lý AI và các công cụ thực hành trên hệ thống.</li>
             </ul>
         </div>
         <p style="color: #475569; font-size: 13px; line-height: 1.6;">
@@ -270,18 +273,39 @@ def list_webinars(
         )
         user_registered_ids = {r[0] for r in reg_rows}
 
+    now = datetime.now(timezone.utc)
     items = []
     for w in DEFAULT_WEBINARS:
         wid = w["id"]
         reg_count = counts_map.get(wid, 0)
         cap = w.get("capacity", 100)
         seats_remaining = max(0, cap - reg_count)
+        sched_raw = w.get("scheduled_at")
+        is_past = False
+        if sched_raw:
+            try:
+                sched_dt = datetime.fromisoformat(str(sched_raw).replace("Z", "+00:00"))
+                if sched_dt.tzinfo is None:
+                    sched_dt = sched_dt.replace(tzinfo=timezone.utc)
+                is_past = sched_dt < now
+            except ValueError:
+                is_past = False
+        event_status = "recorded" if w["type"] == "recorded" else ("past" if is_past else "upcoming")
+        resolved_type = "recorded" if is_past else w["type"]
+        resolved_tag = (
+            "ĐÃ DIỄN RA • XEM LẠI"
+            if is_past
+            else w["tag"]
+        )
         items.append(
             {
                 **w,
+                "type": resolved_type,
+                "tag": resolved_tag,
+                "event_status": event_status,
                 "registered_count": reg_count,
-                "seats_remaining": seats_remaining,
-                "seatsLeft": f"Còn {seats_remaining} chỗ" if w["type"] == "live" else None,
+                "seats_remaining": 0 if is_past else seats_remaining,
+                "seatsLeft": f"Còn {seats_remaining} chỗ" if (resolved_type == "live" and not is_past) else None,
                 "is_registered": wid in user_registered_ids,
             }
         )

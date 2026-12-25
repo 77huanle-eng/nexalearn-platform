@@ -2,13 +2,15 @@ from datetime import date, datetime, timedelta, timezone
 import logging
 import uuid
 from typing import Any, Dict, Optional, Tuple
+from zoneinfo import ZoneInfo
 
+from sqlalchemy import and_, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.realtime import event_hub, record_and_push_notification
 from app.models.assessment import Certificate, Quiz, QuizSubmission
-from app.models.course import Course, CourseModule, Enrollment, Lesson
+from app.models.course import Course, CourseModule, Enrollment, Lesson, LessonType
 from app.models.platform_sync import LearningActivityEvent
 from app.models.user import StudentProfile, User
 from app.models.video import VideoProgress
@@ -18,60 +20,59 @@ logger = logging.getLogger(__name__)
 
 
 def _to_utc_date(dt: datetime) -> date:
-    if dt.tzinfo is not None:
-        return dt.astimezone(timezone.utc).date()
-    return dt.date()
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date()
 
 
 class CourseService:
     @staticmethod
+    def watch_seconds_by_course(db: Session, user_id: int, since=None) -> dict[int, int]:
+        query = db.query(LearningActivityEvent.course_id, LearningActivityEvent.metadata_json).filter(
+            LearningActivityEvent.user_id == user_id, LearningActivityEvent.event_type == "VIDEO_WATCH",
+        )
+        if since is not None:
+            query = query.filter(LearningActivityEvent.created_at >= since)
+        totals = {}
+        for course_id, meta in query:
+            totals[course_id] = totals.get(course_id, 0) + int((meta or {}).get("verified_seconds", 0))
+        return totals
+
+    @staticmethod
+    def completion_dates(db: Session, user_id: int, lessons) -> dict[int, datetime]:
+        """First recorded completion per lesson, including progress from earlier releases."""
+        study_ids = [lesson.id for lesson in lessons if lesson.lesson_type != LessonType.QUIZ]
+        quiz_ids = [lesson.id for lesson in lessons if lesson.lesson_type == LessonType.QUIZ]
+        done = dict(db.query(VideoProgress.lesson_id, func.min(VideoProgress.updated_at)).filter(
+            VideoProgress.user_id == user_id, VideoProgress.lesson_id.in_(study_ids),
+            VideoProgress.is_completed.is_(True),
+        ).group_by(VideoProgress.lesson_id).all()) if study_ids else {}
+        if quiz_ids:
+            required = {}
+            for lesson_id, first_pass in db.query(Quiz.lesson_id, func.min(QuizSubmission.submitted_at)).outerjoin(
+                QuizSubmission, and_(QuizSubmission.quiz_id == Quiz.id, QuizSubmission.user_id == user_id,
+                                     QuizSubmission.is_passed.is_(True)),
+            ).filter(Quiz.lesson_id.in_(quiz_ids)).group_by(Quiz.lesson_id, Quiz.id):
+                required.setdefault(lesson_id, []).append(first_pass)
+            for lesson_id, passes in required.items():
+                if all(passes):
+                    done[lesson_id] = max(passes)
+        return done
+
+    @staticmethod
     def calculate_course_progress(db: Session, user_id: int, course_id: int) -> Dict[str, Any]:
         """Tính toán tỷ lệ phần trăm hoàn thành khóa học thực tế từ VideoProgress + QuizSubmission đạt."""
-        lesson_ids = [
-            row[0]
-            for row in (
-                db.query(Lesson.id)
-                .join(CourseModule, Lesson.module_id == CourseModule.id)
-                .filter(CourseModule.course_id == course_id)
-                .all()
-            )
-        ]
-        total_lessons = len(lesson_ids)
-        if total_lessons == 0:
-            return {
-                "course_id": course_id,
-                "total_lessons": 0,
-                "completed_lessons": 0,
-                "progress_percent": 0.0,
-                "is_completed": False,
-            }
-
-        vp_done_ids = {
-            int(row[0])
-            for row in db.query(VideoProgress.lesson_id)
-            .filter(
-                VideoProgress.user_id == user_id,
-                VideoProgress.lesson_id.in_(lesson_ids),
-                VideoProgress.is_completed == True,
-            )
-            .distinct()
+        lessons = (
+            db.query(Lesson.id, Lesson.lesson_type)
+            .join(CourseModule, Lesson.module_id == CourseModule.id)
+            .filter(CourseModule.course_id == course_id)
             .all()
-        }
+        )
+        total_lessons = len(lessons)
+        if not total_lessons:
+            return {"course_id": course_id, "total_lessons": 0, "completed_lessons": 0,
+                    "completed_lesson_ids": [], "progress_percent": 0.0, "is_completed": False}
 
-        quiz_done_ids = {
-            int(row[0])
-            for row in db.query(Quiz.lesson_id)
-            .join(QuizSubmission, QuizSubmission.quiz_id == Quiz.id)
-            .filter(
-                Quiz.lesson_id.in_(lesson_ids),
-                QuizSubmission.user_id == user_id,
-                QuizSubmission.is_passed == True,
-            )
-            .distinct()
-            .all()
-        }
-
-        completed_count = len(vp_done_ids | quiz_done_ids)
+        completed_ids = CourseService.completion_dates(db, user_id, lessons)
+        completed_count = len(completed_ids)
         progress_percent = round((completed_count / total_lessons) * 100, 1)
         is_completed = completed_count >= total_lessons
 
@@ -79,6 +80,7 @@ class CourseService:
             "course_id": course_id,
             "total_lessons": total_lessons,
             "completed_lessons": completed_count,
+            "completed_lesson_ids": sorted(completed_ids),
             "progress_percent": progress_percent,
             "is_completed": is_completed,
         }
@@ -162,12 +164,14 @@ class CourseService:
         passed_final_exam: bool = False,
     ) -> Tuple[Optional[Certificate], bool]:
         """Cấp chứng chỉ PDF nếu đủ điều kiện; trả về (Certificate | None, newly_created)."""
+        db.query(User.id).filter(User.id == user_id).with_for_update().one()
         existing = (
             db.query(Certificate)
             .filter(
                 Certificate.user_id == user_id,
                 Certificate.course_id == course_id,
             )
+            .with_for_update()
             .first()
         )
         if existing:
@@ -189,13 +193,7 @@ class CourseService:
             return None, False
 
         progress = CourseService.calculate_course_progress(db, user_id, course_id)
-        # Tiêu chuẩn cấp chứng chỉ nghiêm ngặt:
-        # 1. Đã hoàn thành 100% tất cả bài học trong khóa (is_completed) HOẶC
-        # 2. Đạt bài thi tốt nghiệp cuối khóa khi tiến độ đã đạt tối thiểu 80%
-        is_eligible = bool(progress.get("is_completed")) or (
-            bool(passed_final_exam) and float(progress.get("progress_percent", 0.0)) >= 80.0
-        )
-        if not is_eligible:
+        if not progress["is_completed"]:
             logger.info(
                 f"[CourseService] Hoc vien #{user_id} chua du dieu kien cap chung chi cho khoa #{course_id} (tien do: {progress.get('progress_percent')}%, is_completed: {progress.get('is_completed')})."
             )
@@ -209,7 +207,7 @@ class CourseService:
             course = db.query(Course).filter(Course.id == course_id).first()
             course_title = course.title if course else f"Course #{course_id}"
 
-        cert_code = f"HUTECH-AI-{uuid.uuid4().hex[:8].upper()}"
+        cert_code = f"NEXA-{uuid.uuid4().hex.upper()}"
         pdf_path = CertificateGenerator.generate_pdf(
             student_name=student_name,
             course_title=course_title,
@@ -253,13 +251,14 @@ class CourseService:
         """Tính chuỗi ngày học liên tiếp (UTC) và tổng số ngày hoạt động từ learning_activity_events."""
         rows = (
             db.query(LearningActivityEvent.created_at)
-            .filter(LearningActivityEvent.user_id == user_id)
+            .filter(LearningActivityEvent.user_id == user_id,
+                    LearningActivityEvent.event_type.in_(["VIDEO_WATCH", "LESSON_COMPLETE", "QUIZ_PASS"]))
             .all()
         )
         active_dates_set = {_to_utc_date(row[0]) for row in rows if row[0] is not None}
         total_active_days = len(active_dates_set)
 
-        today_utc = datetime.now(timezone.utc).date()
+        today_utc = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
         cursor: Optional[date] = None
         if today_utc in active_dates_set:
             cursor = today_utc

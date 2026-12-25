@@ -16,7 +16,7 @@ import { realtimeClient } from '../api/streamClient';
 const TYPE_LABELS = {
   COURSE: 'Khóa học',
   CATALOG: 'Danh mục mới',
-  CERTIFICATE: 'Chứng chỉ PQC',
+  CERTIFICATE: 'Chứng chỉ',
   WALLET: 'Ví & Giao dịch',
   ORDER: 'Đơn hàng',
   FORUM_REPLY: 'Thảo luận',
@@ -163,7 +163,7 @@ export default function UpdatesPage() {
               )}
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Đồng bộ thời gian thực thông báo khóa học, chứng chỉ NIST PQC, giao dịch ví và hoạt động học tập.
+              Đồng bộ thời gian thực thông báo khóa học, chứng chỉ NexaLearn, giao dịch ví và hoạt động học tập.
             </p>
           </div>
 

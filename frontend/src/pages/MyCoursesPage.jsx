@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
-import { useAgentStore } from '../store/useAgentStore';
 import { realtimeClient } from '../api/streamClient';
 import { useTranslation } from '../i18n/I18nContext';
 import {
@@ -31,18 +30,10 @@ import {
 export default function MyCoursesPage() {
   const { t, currentLanguage, normalizeCourses } = useTranslation();
   const navigate = useNavigate();
-  const { enrolledCourses: storeCourses = [], user } = useAppStore();
-  const agentCourses = useAgentStore((state) => state.enrolledCourses) || [];
-  const enrolledCourses = agentCourses.length > 0 ? agentCourses : storeCourses;
-
+  const { user, enrolledCourses, enrollmentStatus, fetchEnrolledCourses } = useAppStore();
   useEffect(() => {
-    useAppStore.getState().fetchEnrolledCourses?.();
-    useAgentStore.getState().fetchEnrolledCourses?.();
-
-    const refresh = () => {
-      useAppStore.getState().fetchEnrolledCourses?.();
-      useAgentStore.getState().fetchEnrolledCourses?.();
-    };
+    const refresh = () => fetchEnrolledCourses();
+    refresh();
 
     const unsubEnroll = realtimeClient.on('ENROLLMENT_UPDATED', refresh);
     const unsubOrder = realtimeClient.on('ORDER_PAID', refresh);
@@ -57,7 +48,7 @@ export default function MyCoursesPage() {
       unsubLessonDone();
       unsubLessonProg();
     };
-  }, []);
+  }, [fetchEnrolledCourses]);
 
   // Normalize courses to active language strings so all filters, titles, and categories work seamlessly
   const normalizedEnrolledCourses = useMemo(
@@ -112,6 +103,12 @@ export default function MyCoursesPage() {
       return matchCat && matchSearch;
     });
   }, [activeTab, inProgressList, completedList, localSearch, selectedCategory]);
+
+  if (!enrolledCourses.length && enrollmentStatus !== 'loaded') {
+    return enrollmentStatus === 'error' ? (
+      <div role="alert">Không thể tải danh sách khóa học. <button onClick={fetchEnrolledCourses}>Thử lại</button></div>
+    ) : <div role="status">Đang tải khóa học đã ghi danh…</div>;
+  }
 
   return (
     <div className="space-y-8 pb-16">
@@ -275,7 +272,7 @@ export default function MyCoursesPage() {
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
               {activeTab === 'in_progress'
                 ? 'Hãy duyệt qua hàng trăm khóa học chuẩn quốc tế từ các chuyên gia hàng đầu để bắt đầu lộ trình công nghệ của bạn ngay hôm nay.'
-                : 'Hãy duy trì việc học đều đặn mỗi ngày để sớm nhận chứng chỉ số kháng lượng tử NIST PQC.'}
+                : 'Hãy duy trì việc học đều đặn mỗi ngày để sớm nhận chứng chỉ hoàn thành khóa học.'}
             </p>
           </div>
 
@@ -374,7 +371,7 @@ export default function MyCoursesPage() {
                         <span className="font-extrabold text-[#FF6A00]">
                           {(() => {
                             const total = Number(course.total_lessons || course.totalLessons || (course.modules?.flatMap((m) => m.lessons)?.length) || 1);
-                            const completed = Number(course.completed_lessons || course.completedLessons || Math.round(((course.progress || 0) / 100) * total));
+                            const completed = Number(course.completed_lessons ?? course.completedLessons ?? 0);
                             return `${completed} / ${total} bài (${course.progress || 0}%)`;
                           })()}
                         </span>
@@ -407,14 +404,14 @@ export default function MyCoursesPage() {
                     )}
 
                     {/* Certificate Badge Callout (For Completed) */}
-                    {isCompleted && (
+                    {isCompleted && course.certificate_code && (
                       <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-1">
                         <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                           <FileCheck2 className="w-3 h-3" />
                           <span>Chứng chỉ đã cấp</span>
                         </div>
                         <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          Điểm tổng kết: <span className="text-emerald-600 dark:text-emerald-400 font-black">{course.grade || '100%'}</span> • Mã: <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">{course.certificateId || 'NIST-PQC-VERIFIED'}</span>
+                          Mã: <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">{course.certificate_code}</span>
                         </div>
                       </div>
                     )}
@@ -436,7 +433,7 @@ export default function MyCoursesPage() {
                           type="button"
                           onClick={() =>
                             navigate(
-                              course.nextLesson?.route ||
+                              course.learn_url || course.nextLesson?.route ||
                               (course.first_lesson_id
                                 ? `/learn/${course.first_lesson_id}`
                                 : `/courses/${course.id}`)
@@ -455,7 +452,7 @@ export default function MyCoursesPage() {
                           type="button"
                           onClick={() =>
                             navigate(
-                              course.nextLesson?.route ||
+                              course.learn_url || course.nextLesson?.route ||
                               (course.first_lesson_id
                                 ? `/learn/${course.first_lesson_id}`
                                 : `/courses/${course.id}`)

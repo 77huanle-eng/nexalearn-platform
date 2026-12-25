@@ -123,7 +123,7 @@ def _decode_access_user(token: str, db: Session) -> Optional[User]:
         return None
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
-        if payload.get("type") == "refresh":
+        if payload.get("type") != "access":
             return None
         user_id_str = payload.get("sub")
         if user_id_str is None:
@@ -132,7 +132,8 @@ def _decode_access_user(token: str, db: Session) -> Optional[User]:
     except (JWTError, ValueError, TypeError):
         return None
 
-    return db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    return user if user and payload.get("sv", 0) == user.auth_session_version else None
 
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:

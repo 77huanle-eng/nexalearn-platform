@@ -16,7 +16,8 @@ import secrets
 import time
 import uuid
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
@@ -24,14 +25,18 @@ from fastapi.responses import RedirectResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, EmailStr, Field, TypeAdapter, ValidationError, field_validator
 import pyotp
+from html import escape
+from jose import JWTError, jwt
 from sqlalchemy import desc, func, text
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
 from app.core.config import settings
+from app.core.plans import MEMBERSHIP_PLANS, is_user_vip_active
 from app.core.realtime import event_hub, record_and_push_notification
 from app.core.security import (
+    ALGORITHM,
     create_access_token,
     create_refresh_token,
     decode_refresh_token,
@@ -116,7 +121,7 @@ def _process_avatar_image(contents: bytes) -> str:
 
 class RegisterRequest(BaseModel):
     email: str = Field(..., description="Email học viên")
-    password: str = Field(..., min_length=6, description="Mật khẩu tối thiểu 6 ký tự")
+    password: str = Field(..., min_length=12, max_length=128, description="Mật khẩu từ 12 đến 128 ký tự")
     full_name: str = Field(..., min_length=2, description="Họ và tên")
 
     @field_validator("email")
@@ -170,8 +175,9 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)):
             detail=f"Email '{normalized_email}' đã được đăng ký trên hệ thống.",
         )
 
-    total_users = db.query(User).count()
-    role = UserRole.ADMIN if total_users == 0 else UserRole.STUDENT
+    is_development = settings.ENVIRONMENT.strip().lower() == "development"
+    first_dev_user = is_development and db.query(User).count() == 0
+    role = UserRole.ADMIN if first_dev_user else UserRole.STUDENT
 
     user = User(
         email=normalized_email,
@@ -254,7 +260,7 @@ async def login(request: Request, db: Session = Depends(get_db)):
         user.hashed_password = get_password_hash(password)
         db.commit()
 
-    claims = {"sub": str(user.id), "email": user.email, "role": user.role.value}
+    claims = {"sub": str(user.id), "email": user.email, "role": user.role.value, "sv": user.auth_session_version}
     access_tok = create_access_token(data=claims)
     refresh_tok = create_refresh_token(data=claims)
 
@@ -282,14 +288,14 @@ def refresh_token(req: RefreshTokenRequest, db: Session = Depends(get_db)):
     user_id = int(payload["sub"])
 
     user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
-    if not user:
+    if not user or payload.get("sv", 0) != user.auth_session_version:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Tài khoản không tồn tại hoặc đã bị khóa.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    claims = {"sub": str(user.id), "email": user.email, "role": user.role.value}
+    claims = {"sub": str(user.id), "email": user.email, "role": user.role.value, "sv": user.auth_session_version}
     new_access_token = create_access_token(data=claims)
     new_refresh_token = create_refresh_token(data=claims)
     return TokenResponse(
@@ -413,22 +419,30 @@ def _build_full_profile(user: User, db: Session) -> dict:
                 "title": f"Chứng Chỉ Hoàn Thành: {course_title}",
                 "course_id": cert.course_id,
                 "course_title": course_title,
-                "category": "PQC_QUANTUM",
-                "category_label": "Chứng Chỉ Kháng Lượng Tử NIST PQC",
+                "category": "COURSE_COMPLETION",
+                "category_label": "Chứng chỉ hoàn thành",
                 "issuer": "NexaLearn AI Platform",
                 "issued_at": cert.issued_at.strftime("%d/%m/%Y") if cert.issued_at else None,
-                "signature_algo": "SHA-256 & Post-Quantum Integrity",
                 "hash_sha256": _compute_file_sha256(
                     cert.pdf_file_path, f"{cert.certificate_code}:{cert.user_id}:{cert.course_id}"
                 ),
                 "grade": "Hoàn Thành",
                 "download_url": f"/api/v1/quizzes/certificate/{cert.id}/download",
-                "qr_code_data": f"/verify/{cert.certificate_code}",
+                "qr_code_data": f"/api/v1/quizzes/certificates/verify/{cert.certificate_code}",
                 "badge_color": "purple",
             }
         )
 
     course_ids = list(enrolled_map.keys())
+    watched_by_course = (
+        {
+            cid: secs
+            for cid, secs in CourseService.watch_seconds_by_course(db, user.id).items()
+            if cid in enrolled_map
+        }
+        if course_ids
+        else {}
+    )
     enrolled_courses_data = []
     if course_ids:
         courses = db.query(Course).filter(Course.id.in_(course_ids)).all()
@@ -447,19 +461,8 @@ def _build_full_profile(user: User, db: Session) -> dict:
             lessons_by_course.setdefault(cid, []).append(lesson)
             all_lesson_ids.append(lesson.id)
 
-        progress_by_lesson: Dict[int, VideoProgress] = {}
         quiz_by_lesson: Dict[int, int] = {}
         if all_lesson_ids:
-            progresses = (
-                db.query(VideoProgress)
-                .filter(
-                    VideoProgress.user_id == user.id,
-                    VideoProgress.lesson_id.in_(all_lesson_ids),
-                )
-                .all()
-            )
-            progress_by_lesson = {p.lesson_id: p for p in progresses}
-
             quizzes = db.query(Quiz.id, Quiz.lesson_id).filter(Quiz.lesson_id.in_(all_lesson_ids)).all()
             for q_id, l_id in quizzes:
                 quiz_by_lesson.setdefault(l_id, q_id)
@@ -470,30 +473,22 @@ def _build_full_profile(user: User, db: Session) -> dict:
                 continue
             enrollment = enrolled_map.get(cid)
             c_lessons = lessons_by_course.get(cid, [])
-            total_lessons = len(c_lessons)
-            completed_lessons = sum(
-                1 for l in c_lessons if progress_by_lesson.get(l.id) and progress_by_lesson[l.id].is_completed
-            )
-            progress_pct = (
-                round((completed_lessons / total_lessons) * 100, 1)
-                if total_lessons > 0
-                else float(enrollment.progress_percent if enrollment else 0.0)
-            )
-            seconds_learned = sum(
-                int(progress_by_lesson[l.id].last_position_seconds or 0)
-                for l in c_lessons
-                if l.id in progress_by_lesson
-            )
+            progress = CourseService.calculate_course_progress(db, user.id, cid)
+            total_lessons = progress["total_lessons"]
+            completed_lessons = progress["completed_lessons"]
+            progress_pct = progress["progress_percent"]
+            completed_ids = set(progress["completed_lesson_ids"])
+            seconds_learned = watched_by_course.get(cid, 0)
             total_seconds = sum(int(l.duration_seconds or 0) for l in c_lessons)
-            first_lesson_id = c_lessons[0].id if c_lessons else None
+            next_lesson = next((lesson for lesson in c_lessons if lesson.id not in completed_ids), None)
+            learn_url = (f"/quiz/lesson/{next_lesson.id}" if next_lesson.lesson_type.value == "QUIZ"
+                         else f"/learn/{next_lesson.id}") if next_lesson else f"/courses/{course.id}"
             first_quiz_id = next(
                 (quiz_by_lesson[l.id] for l in c_lessons if l.id in quiz_by_lesson),
                 None,
             )
             cert = cert_by_course_id.get(cid)
-            is_done = (total_lessons > 0 and completed_lessons >= total_lessons) or (
-                enrollment is not None and enrollment.status == "COMPLETED"
-            )
+            is_done = progress["is_completed"]
             enrolled_courses_data.append(
                 {
                     "id": course.id,
@@ -511,18 +506,14 @@ def _build_full_profile(user: User, db: Session) -> dict:
                     "total_hours": round(total_seconds / 3600.0, 1),
                     "status": "Đã Hoàn Thành" if is_done else "Đang Học",
                     "certificate_code": cert.certificate_code if cert else None,
-                    "learn_url": f"/learn/{first_lesson_id}" if first_lesson_id else f"/courses/{course.id}",
+                    "learn_url": learn_url,
+                    "next_lesson_id": next_lesson.id if next_lesson else None,
                     "quiz_url": f"/quiz/{first_quiz_id}" if first_quiz_id else f"/courses/{course.id}",
                     "enrolled_at": enrollment.enrolled_at.isoformat() if enrollment and enrollment.enrolled_at else None,
                 }
             )
 
-    # 3. Real total hours learned across all VideoProgress rows for user
-    total_seconds_watched = (
-        db.query(func.coalesce(func.sum(VideoProgress.last_position_seconds), 0))
-        .filter(VideoProgress.user_id == user.id)
-        .scalar()
-    )
+    total_seconds_watched = sum(watched_by_course.values())
     total_hours_learned = round(float(total_seconds_watched or 0) / 3600.0, 1)
 
     # 4. Wallet & AI Tokens (strict None checks so 0 is preserved!)
@@ -567,6 +558,11 @@ def _build_full_profile(user: User, db: Session) -> dict:
         if not os.path.isfile(local_path):
             resolved_avatar_url = None
 
+    vip_active = is_user_vip_active(user)
+    vip_plan_code = getattr(user, "vip_plan", None) if vip_active else None
+    vip_expires_dt = getattr(user, "vip_expires_at", None)
+    vip_plan_name = MEMBERSHIP_PLANS.get(vip_plan_code, {}).get("name") if vip_plan_code else None
+
     return {
         "id": user.id,
         "email": user.email,
@@ -576,7 +572,12 @@ def _build_full_profile(user: User, db: Session) -> dict:
         "used_quota": user.used_quota,
         "wallet_balance": wallet_balance,
         "ai_tokens": ai_tokens,
+        "is_vip": vip_active,
+        "vip_plan": vip_plan_code,
+        "vip_plan_name": vip_plan_name,
+        "vip_expires_at": vip_expires_dt.isoformat() if vip_expires_dt else None,
         "is_active": user.is_active,
+        "email_verified": user.email_verified_at is not None,
         "totp_enabled": totp_enabled,
         "timezone": user_timezone,
         "sound_enabled": sound_enabled,
@@ -623,6 +624,8 @@ def _build_full_profile(user: User, db: Session) -> dict:
         "certificates": certificates_data,
         "enrolled_courses": enrolled_courses_data,
         "paid_orders_count": len(paid_orders),
+        "identity_verification_status": "UNVERIFIED",
+        "identity_verification_supported": False,
     }
 
 
@@ -661,6 +664,9 @@ def update_me(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Email '{candidate_email}' đã được sử dụng bởi tài khoản khác.",
             )
+        if current_user.email != candidate_email:
+            current_user.email_verified_at = None
+            current_user.email_verification_sent_at = None
         current_user.email = candidate_email
 
     profile = db.query(StudentProfile).filter(StudentProfile.user_id == current_user.id).first()
@@ -835,7 +841,7 @@ async def upload_avatar(
 
 class ChangePasswordRequest(BaseModel):
     current_password: str
-    new_password: str
+    new_password: str = Field(..., min_length=12, max_length=128)
 
 
 @router.post("/change-password")
@@ -849,11 +855,6 @@ def change_password(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Mật khẩu hiện tại không chính xác.",
-        )
-    if len(req.new_password) < 6:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Mật khẩu mới phải có ít nhất 6 ký tự.",
         )
     current_user.hashed_password = get_password_hash(req.new_password)
     db.commit()
@@ -947,7 +948,7 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
     otp_code: str = Field(..., min_length=4, max_length=10)
-    new_password: str = Field(..., min_length=6, description="Mật khẩu mới tối thiểu 6 ký tự")
+    new_password: str = Field(..., min_length=12, max_length=128)
 
 
 @router.post("/reset-password")
@@ -1080,12 +1081,33 @@ def get_activity_streak(
         .all()
     )
     streak_info = CourseService.compute_user_streak(db, current_user.id)
+    local_zone = ZoneInfo("Asia/Ho_Chi_Minh")
+    local_now = datetime.now(local_zone)
+    monday = (local_now - timedelta(days=local_now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    week_start = monday.astimezone(timezone.utc).replace(tzinfo=None)
+    enrolled_course_ids = {
+        row[0]
+        for row in db.query(Enrollment.course_id).filter(
+            Enrollment.user_id == current_user.id,
+            Enrollment.status.in_(["ACTIVE", "COMPLETED"]),
+        )
+    }
+    lessons = db.query(Lesson.id, Lesson.lesson_type).join(CourseModule).filter(
+        CourseModule.course_id.in_(enrolled_course_ids),
+    ).all() if enrolled_course_ids else []
+    completed = CourseService.completion_dates(db, current_user.id, lessons)
+    study_seconds = sum(
+        secs for cid, secs in CourseService.watch_seconds_by_course(db, current_user.id, week_start).items()
+        if cid in enrolled_course_ids
+    )
     return {
         "success": True,
         "user_id": current_user.id,
         "current_streak": streak_info["current_streak"],
         "total_active_days": streak_info["total_active_days"],
         "active_dates": streak_info["active_dates"],
+        "week_study_seconds": study_seconds,
+        "week_lessons_completed": sum(when >= week_start for when in completed.values()),
         "events": [
             {
                 "id": ev.id,
@@ -1257,12 +1279,68 @@ def disable_2fa(
     }
 
 
+class EmailVerificationRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=4096)
+
+
+@router.post("/email/verification/request")
+def request_email_verification(
+    current_user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == current_user.id).populate_existing().with_for_update().one()
+    if user.email_verified_at is not None:
+        return {"email_verified": True, "message": "Email đã được xác thực."}
+    now = datetime.utcnow()
+    if user.email_verification_sent_at and now - user.email_verification_sent_at < timedelta(minutes=1):
+        raise HTTPException(status_code=429, detail="Vui lòng chờ một phút trước khi gửi lại.")
+    user.email_verification_sent_at = now
+    target_email = user.email
+    token = jwt.encode({
+        "type": "verify_email", "sub": str(user.id), "email": target_email,
+        "sv": user.auth_session_version, "exp": datetime.now(timezone.utc) + timedelta(minutes=30),
+    }, settings.SECRET_KEY, algorithm=ALGORITHM)
+    db.commit()
+
+    url = f"{settings.FRONTEND_URL.rstrip('/')}/verify-email#{token}"
+    result = EmailService.send_system_email(
+        target_email, "Xác thực email NexaLearn",
+        f'<p><a href="{escape(url, quote=True)}">Xác thực địa chỉ email</a>. Liên kết có hiệu lực 30 phút.</p>',
+        f"Xác thực email NexaLearn trong 30 phút: {url}",
+    )
+    if not result.get("delivered"):
+        raise HTTPException(status_code=503, detail="Chưa gửi được email xác thực. Vui lòng thử lại sau.")
+    return {"email_verified": False, "message": "Đã gửi liên kết xác thực qua email."}
+
+
+@router.post("/email/verification/confirm")
+def confirm_email_verification(req: EmailVerificationRequest, db: Session = Depends(get_db)):
+    invalid = HTTPException(status_code=400, detail="Liên kết xác thực không hợp lệ hoặc đã hết hạn.")
+    try:
+        claims = jwt.decode(req.token, settings.SECRET_KEY, algorithms=[ALGORITHM],
+                            options={"require_exp": True, "require_sub": True})
+        user_id = int(claims["sub"])
+    except (JWTError, ValueError, TypeError):
+        raise invalid
+    if claims.get("type") != "verify_email":
+        raise invalid
+    user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).with_for_update().first()
+    if not user or claims.get("email") != user.email or claims.get("sv") != user.auth_session_version:
+        raise invalid
+    if user.email_verified_at is None:
+        user.email_verified_at = datetime.utcnow()
+        db.commit()
+    return {"email_verified": True}
+
+
 @router.post("/logout-all")
 def logout_all_sessions(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Ghi nhật ký AuditLog đăng xuất toàn bộ thiết bị và gửi thông báo bảo mật realtime."""
+    """Thu hồi access token và refresh token trên mọi thiết bị."""
+    db.query(User).filter(User.id == current_user.id).update({
+        User.auth_session_version: User.auth_session_version + 1,
+    })
     db.add(
         AuditLog(
             user_id=current_user.id,
@@ -1468,8 +1546,8 @@ def _upsert_oauth_user(
 
 
 def _build_oauth_login_response(user: User, db: Session, provider: str) -> Dict[str, Any]:
-    access_token = create_access_token(data={"sub": str(user.id), "role": user.role.value})
-    refresh_token = create_refresh_token(data={"sub": str(user.id), "role": user.role.value})
+    access_token = create_access_token(data={"sub": str(user.id), "role": user.role.value, "sv": user.auth_session_version})
+    refresh_token = create_refresh_token(data={"sub": str(user.id), "role": user.role.value, "sv": user.auth_session_version})
     full_profile = _build_full_profile(user, db)
     return {
         "ok": True,

@@ -1,0 +1,38 @@
+NexaLearn staging QA · 2026-12-24 · Asia/Ho_Chi_Minh
+
+MySQL · fresh isolated data directory
+/usr/sbin/mysqld  Ver 8.0.46-0ubuntu0.24.04.6 for Linux on x86_64 ((Ubuntu))
+DDL source: CreateTable and CreateIndex for app.models.Base.metadata
+SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'staging_qa';
+56
+InnoDB table files: 56
+
+Frontend · source checks
+JS/JSX files parsed: 70
+Relative imports resolved: 216
+Lucide ESM icon imports resolved: 585
+Tailwind output size: 149319 bytes
+TAP version 13
+# Subtest: dashboard reload waits for restoration and checks server-supplied roles
+ok 1 - dashboard reload waits for restoration and checks server-supplied roles
+  ---
+  duration_ms: 2.771006
+  ...
+# Subtest: dashboard stats use server totals and ignore browser-only activity
+ok 2 - dashboard stats use server totals and ignore browser-only activity
+  ---
+  duration_ms: 5.008022
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 37.455211
+
+Vite build · blocked
+Error: Cannot find module @rollup/rollup-linux-x64-gnu. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.
+16 verbose stack FetchError: request to https://registry.npmjs.org/-/ping?write=true failed, reason: getaddrinfo EAI_AGAIN registry.npmjs.org

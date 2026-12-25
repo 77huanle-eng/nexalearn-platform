@@ -1,0 +1,27 @@
+[Unit]
+Description=NexaLearn Isolated Code Sandbox Runner
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/nexalearn/backend
+Environment=PYTHONPATH=/opt/nexalearn/backend
+Environment=SANDBOX_SOCKET_PATH=/run/nexalearn-sandbox/sandbox.sock
+ExecStart=/opt/nexalearn/backend/.venv/bin/python -m app.sandbox_runner
+DynamicUser=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+InaccessiblePaths=-/opt/nexalearn/backend/.env -/opt/nexalearn/backend/storage
+RuntimeDirectory=nexalearn-sandbox
+RuntimeDirectoryMode=0755
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=32
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

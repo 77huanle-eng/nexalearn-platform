@@ -479,11 +479,11 @@ export default function AccountSettingsPage() {
       });
       return;
     }
-    if (newPassword.length < 6) {
+    if (newPassword.length < 12) {
       addToast({
         type: 'warning',
         title: 'Mật khẩu quá ngắn',
-        message: 'Mật khẩu mới phải có ít nhất 6 ký tự.',
+        message: 'Mật khẩu mới phải có ít nhất 12 ký tự.',
       });
       return;
     }
@@ -889,6 +889,21 @@ export default function AccountSettingsPage() {
                   className="w-full px-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
                   required
                 />
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span>{user?.email_verified ? 'Email đã xác thực' : 'Email chưa xác thực'}</span>
+                  {!user?.email_verified && (
+                    <button type="button" className="underline" disabled={email !== user?.email}
+                      onClick={async () => {
+                        try {
+                          const result = await authApi.requestEmailVerification();
+                          addToast({ type: 'success', title: result.message });
+                        } catch (err) {
+                          addToast({ type: 'error', title: 'Chưa gửi được email', message: parseFastAPIError(err) });
+                        }
+                      }}
+                    >Gửi liên kết xác thực</button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1007,29 +1022,41 @@ export default function AccountSettingsPage() {
             {/* Xác minh tên cấp bằng */}
             <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                   <span>Xác minh tên (Name Verification)</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Đã xác minh CCCD/Hộ chiếu
-                  </span>
+                  {user?.identity_verification_status === 'VERIFIED' ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
+                      <Check className="w-3 h-3" /> Đã xác minh CCCD/Hộ chiếu
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" /> Chưa xác minh CCCD/Hộ chiếu
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Tên hiển thị chính thức trên các chứng chỉ số kháng lượng tử NIST PQC: <strong>{fullName}</strong>.
+                  Tên hiển thị trên chứng chỉ: <strong>{fullName}</strong>.{' '}
+                  {user?.identity_verification_status === 'VERIFIED'
+                    ? 'Hồ sơ danh tính đã được xác nhận từ hệ thống.'
+                    : 'Chức năng đối chiếu CCCD/Hộ chiếu chưa được hỗ trợ trong phiên bản đồ án; tên chứng chỉ dùng theo hồ sơ tài khoản.'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => {
                   addToast({
-                    type: 'info',
+                    type: user?.identity_verification_status === 'VERIFIED' ? 'info' : 'warning',
                     title: 'Xác minh danh tính',
-                    message: 'Hồ sơ tên của bạn đã được kiểm duyệt hợp lệ theo giấy tờ tùy thân.',
-                    duration: 3000,
+                    message:
+                      user?.identity_verification_status === 'VERIFIED'
+                        ? 'Hồ sơ tên của bạn đã được xác nhận trên máy chủ.'
+                        : 'Tính năng xác minh CCCD/Hộ chiếu hiện chưa hỗ trợ trong phiên bản đồ án.',
+                    duration: 3500,
                   });
                 }}
                 className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer self-start sm:self-auto"
               >
-                Yêu cầu cập nhật tên
+                {user?.identity_verification_status === 'VERIFIED' ? 'Yêu cầu cập nhật tên' : 'Trạng thái xác minh'}
               </button>
             </div>
 
@@ -1056,7 +1083,7 @@ export default function AccountSettingsPage() {
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Mật khẩu mới (>= 6 ký tự)"
+                  placeholder="Mật khẩu mới (ít nhất 12 ký tự)"
                   className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
                 />
                 <input
@@ -1460,7 +1487,7 @@ export default function AccountSettingsPage() {
                   Yêu cầu báo cáo dữ liệu cá nhân
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Tải về bản sao toàn bộ lịch sử điểm số, chứng chỉ PQC, thời gian xem video và dữ liệu tài khoản.
+                  Tải về bản sao toàn bộ lịch sử điểm số, chứng chỉ, thời gian xem video và dữ liệu tài khoản.
                 </p>
               </div>
               <button
@@ -1510,7 +1537,7 @@ export default function AccountSettingsPage() {
                 Bạn có chắc chắn muốn xóa tài khoản?
               </h3>
               <p className="text-xs text-rose-600 dark:text-rose-400 mt-1">
-                Hành động này không thể hoàn tác. Toàn bộ chứng chỉ số NIST PQC và lịch sử học tập của bạn sẽ bị hủy vĩnh viễn.
+                Hành động này không thể hoàn tác. Toàn bộ chứng chỉ NexaLearn và lịch sử học tập của bạn sẽ bị hủy vĩnh viễn.
               </p>
             </div>
 

@@ -58,8 +58,6 @@ const navGroups = [
       { path: '/catalog', label: 'Khám Phá Khóa Học (Catalog)', labelKey: 'explore', icon: BookOpen },
       { path: '/degrees', label: 'Bằng Cấp Đại Học (Degrees)', labelKey: 'degrees', icon: GraduationCap },
       { path: '/partners', label: 'Cổng Đối Tác Trường Học & DN', icon: Building2, badge: 'PARTNER' },
-      { path: '/learn/1', label: 'Không Gian Học Tập', labelKey: 'learningWorkspace', icon: GraduationCap },
-      { path: '/quiz/1', label: 'Thi & Chứng Chỉ PQC', labelKey: 'quizCertificates', icon: Award },
       { path: '/forums', label: 'Diễn Đàn Thảo Luận', labelKey: 'forums', icon: MessageSquare },
     ],
   },

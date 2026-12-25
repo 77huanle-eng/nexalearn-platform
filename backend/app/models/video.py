@@ -56,6 +56,8 @@ class VideoProgress(Base):
         nullable=False,
     )
     last_position_seconds = Column(Integer, default=0, nullable=False)
+    verified_watch_seconds = Column(Integer, default=0, server_default="0", nullable=False)
+    last_heartbeat_at = Column(DateTime, nullable=True)
     is_completed = Column(Boolean, default=False, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

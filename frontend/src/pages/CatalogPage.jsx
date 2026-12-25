@@ -10,7 +10,11 @@ import { realtimeClient } from '../api/streamClient';
 import { useTranslation } from '../i18n/I18nContext';
 import AgentCurriculumModal from '../components/AgentCurriculumModal';
 import MobileQuickShortcuts from '../components/MobileQuickShortcuts';
+import MembershipPlansSection from '../components/MembershipPlansSection';
 import { SkeletonLoader } from '../components/CommonUI';
+import {
+  Crown,
+} from 'lucide-react';
 import {
   Star,
   Clock,
@@ -65,6 +69,7 @@ export default function CatalogPage() {
 
   const {
     courses,
+    coursesError,
     isLoadingCourses: loading,
     fetchCourses: fetchAgentCourses,
     fetchEnrolledCourses: fetchAgentEnrolled,
@@ -321,7 +326,7 @@ export default function CatalogPage() {
     if (targetLessonId) {
       navigate(`/learn/${targetLessonId}`);
     } else if (course.id) {
-      navigate(`/courses/${course.id}`);
+      navigate(course.learn_url || `/courses/${course.id}`);
     }
   };
 
@@ -340,8 +345,8 @@ export default function CatalogPage() {
       return;
     }
 
-    // Nếu là khóa học trả phí: Điều hướng học viên sang trang thanh toán Checkout
-    if (!course.is_free) {
+    // Nếu là khóa học trả phí và chưa có gói VIP: Điều hướng học viên sang trang thanh toán Checkout
+    if (!course.is_free && !course.vip_unlocked && Number(course.price || 0) > 0) {
       navigate('/checkout', {
         state: {
           course: {
@@ -429,30 +434,14 @@ export default function CatalogPage() {
         <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 space-y-3 sm:space-y-4">
-          {/* Top Badge & Slogan */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-[10px] sm:text-[11px] font-black uppercase text-[#FF9D1E] tracking-wider">
-              <Sparkles className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-[#FF6A00] animate-pulse shrink-0" />
-              <span>NexaLearn AI Course Studio</span>
-            </div>
-            <div className="hidden md:flex items-center gap-3 text-xs text-slate-400">
-              <span className="font-semibold text-slate-300">Đối tác học thuật:</span>
-              <span>Stanford Online</span>
-              <span>•</span>
-              <span>Google Cloud</span>
-              <span>•</span>
-              <span>DeepLearning.AI</span>
-            </div>
-          </div>
-
           {/* Title & Concise Subtitle */}
           <div className="space-y-1">
             <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight flex items-center gap-2">
               <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-[#FF6A00] shrink-0" />
-              <span>Bạn Muốn Học Gì Hôm Nay?</span>
+              <span>Tìm khóa học phù hợp với bạn</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 font-normal leading-relaxed max-w-2xl hidden sm:block">
-              Tìm kiếm các khóa học có sẵn hoặc yêu cầu hệ thống AI tự động tổng hợp giáo trình, bài giảng và bài tập ôn luyện theo đúng chuyên môn của bạn.
+              Tìm theo kỹ năng, khám phá danh mục và tiếp tục lộ trình học của bạn.
             </p>
           </div>
 
@@ -676,6 +665,25 @@ export default function CatalogPage() {
       {/* ==================== 3. COURSE GRID ==================== */}
       {loading ? (
         <SkeletonLoader count={4} type="card" />
+      ) : coursesError ? (
+        <div role="alert" className="p-8 sm:p-10 text-center rounded-3xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 space-y-4 my-6">
+          <h3 className="text-lg sm:text-xl font-extrabold text-rose-900 dark:text-rose-200">
+            Không thể tải danh mục khóa học từ máy chủ
+          </h3>
+          <p className="text-xs sm:text-sm text-rose-700 dark:text-rose-300 max-w-lg mx-auto leading-relaxed">
+            {coursesError}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              refreshAllCategories();
+              fetchCourses();
+            }}
+            className="px-6 py-2.5 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer"
+          >
+            Thử lại
+          </button>
+        </div>
       ) : displayedCourses.length === 0 ? (
         <div className="p-8 sm:p-12 text-center rounded-3xl bg-[#10182B] border border-orange-500/30 text-white space-y-4 shadow-xl my-6">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-[#FF6A00]">
@@ -753,8 +761,13 @@ export default function CatalogPage() {
                       {instructor}
                     </div>
 
-                    {/* Badges: AI Course / Free / Paid */}
-                    {course.is_free ? (
+                    {/* Badges: VIP / AI Course / Free / Paid */}
+                    {course.vip_unlocked && !isEnrolled ? (
+                      <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black uppercase tracking-wider z-10 shadow-sm flex items-center gap-1">
+                        <Crown className="w-3 h-3 text-white" />
+                        <span>VIP All-Access</span>
+                      </div>
+                    ) : course.is_free ? (
                       <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-emerald-600/90 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider z-10 shadow-sm flex items-center gap-1">
                         <CheckCircle className="w-3 h-3 text-white" />
                         <span>Miễn Phí</span>
@@ -855,13 +868,30 @@ export default function CatalogPage() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        const lessonId = course.modules?.[0]?.lessons?.[0]?.id || course.id;
-                        navigate(`/learn/${lessonId}`);
+                        const targetUrl =
+                          course.learn_url ||
+                          (course.next_lesson_id
+                            ? `/learn/${course.next_lesson_id}`
+                            : course.first_lesson_id
+                              ? `/learn/${course.first_lesson_id}`
+                              : course.modules?.[0]?.lessons?.[0]?.id
+                                ? `/learn/${course.modules[0].lessons[0].id}`
+                                : `/courses/${course.id}`);
+                        navigate(targetUrl);
                       }}
                       className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <CheckCircle className="w-3.5 h-3.5" />
                       <span>{t('continueLearning')}</span>
+                    </button>
+                  ) : course.vip_unlocked ? (
+                    <button
+                      onClick={(e) => handleEnrollOrCheckout(e, course)}
+                      disabled={enrollingId === course.id}
+                      className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-md shadow-amber-500/25"
+                    >
+                      <Crown className="w-3.5 h-3.5" />
+                      <span>{enrollingId === course.id ? 'Đang mở khóa...' : 'Mở Khóa Bằng VIP (0 ₫)'}</span>
                     </button>
                   ) : course.is_free ? (
                     <button
@@ -940,6 +970,12 @@ export default function CatalogPage() {
         completedCourse={completedCourse}
         onViewCourse={handleViewSynthesizedCourse}
       />
+      {/* ==================== 1B. GÓI HỘI VIÊN VIP & COMBO TIẾT KIỆM ==================== */}
+      <details className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Xem gói học và combo</summary>
+        <MembershipPlansSection />
+      </details>
+
     </div>
   );
 }

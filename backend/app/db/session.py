@@ -24,8 +24,8 @@ engine = create_engine(
     settings.SQLALCHEMY_DATABASE_URI,
     pool_pre_ping=True,
     pool_recycle=1800,
-    pool_size=5 if _is_prod else 15,
-    max_overflow=10 if _is_prod else 25,
+    pool_size=10 if _is_prod else 15,
+    max_overflow=20 if _is_prod else 25,
     pool_timeout=15,
     # Tắt echo SQL mặc định để không làm treo cửa sổ CMD khi chạy nhiều truy vấn
     echo=False,

@@ -36,7 +36,7 @@ const PROGRAM_LEVELS = [
 
 const PARTNERSHIP_GOALS = [
   'Đào tạo gắn kết tuyển dụng & thực tập doanh nghiệp',
-  'Đồng cấp chứng chỉ chuyên môn & văn bằng số NIST PQC',
+  'Đồng cấp chứng chỉ chuyên môn & chứng nhận minh họa',
   'Chuyển đổi tín chỉ học thuật & học phần trực tuyến',
   'Tài trợ học bổng, phòng Lab & dự án thực chiến doanh nghiệp',
 ];
@@ -268,7 +268,7 @@ export default function PartnerPortalPage() {
             <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10 flex items-start gap-2.5 sm:gap-3">
               <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400 shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs font-extrabold">Chứng chỉ số NIST PQC</p>
+                <p className="text-xs font-extrabold">Chứng chỉ NexaLearn</p>
                 <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Đồng cấp văn bằng số xác thực chống giả mạo cho doanh nghiệp.</p>
               </div>
             </div>

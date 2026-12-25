@@ -1,6 +1,8 @@
 from typing import List, Optional
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
-from app.models.course import Course, Lesson
+from app.models.course import Course, Enrollment, Lesson
+from app.models.user import User
 from app.models.video import VideoProgress, VideoNote
 from app.models.assessment import Quiz, QuizSubmission
 
@@ -9,14 +11,26 @@ class CourseRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def list_published_courses(self, skip: int = 0, limit: int = 20) -> List[Course]:
-        return (
-            self.db.query(Course)
-            .filter(Course.is_published == True)
-            .offset(skip)
-            .limit(limit)
-            .all()
-        )
+    def list_published_courses(
+        self, skip: int = 0, limit: int = 20, search: Optional[str] = None,
+        enrolled_user_id: Optional[int] = None,
+    ) -> List[Course]:
+        query = self.db.query(Course)
+        if enrolled_user_id is not None:
+            query = query.join(Enrollment).filter(
+                Enrollment.user_id == enrolled_user_id,
+                Enrollment.status.in_(["ACTIVE", "COMPLETED"]),
+            ).order_by(Enrollment.updated_at.desc(), Course.id.desc())
+        else:
+            query = query.filter(Course.is_published.is_(True)).order_by(Course.id.desc())
+        if keyword := (search or "").strip().lower():
+            query = query.outerjoin(User, Course.instructor_id == User.id).filter(or_(
+                func.lower(Course.title).contains(keyword, autoescape=True),
+                func.lower(Course.description).contains(keyword, autoescape=True),
+                func.lower(Course.category).contains(keyword, autoescape=True),
+                func.lower(User.full_name).contains(keyword, autoescape=True),
+            ))
+        return query.offset(skip).limit(limit).all()
 
     def get_course_by_slug(self, slug: str) -> Optional[Course]:
         return self.db.query(Course).filter(Course.slug == slug).first()

@@ -60,12 +60,49 @@ export default function CheckoutPage() {
   }, [location.state?.course]);
 
   // Danh sách các khóa học thanh toán (ưu tiên cart; nếu cart có thì dùng cart, nếu không fallback qua location.state)
-  const checkoutItems =
+  const selectedItems =
     cart.length > 0
       ? cart
       : location.state?.course
         ? [location.state.course]
         : [];
+
+  const cartKey = JSON.stringify(selectedItems.map(item => String(item.id)));
+  const [quote, setQuote] = useState(null);
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
+  useEffect(() => {
+    const ids = JSON.parse(cartKey);
+    if (!ids.length) return;
+    let active = true;
+    async function loadPrices() {
+      try {
+        const plans = ids.some(id => id.startsWith('PLAN:')) ? (await paymentApi.getPlans()).plans : [];
+        const products = await Promise.all(ids.map(async id => {
+          const isPlan = id.startsWith('PLAN:');
+          const item = isPlan ? plans.find(plan => plan.code === id) : await coursesApi.getCourseDetail(id);
+          if (!item || item.price == null || !Number.isFinite(Number(item.price))) {
+            throw new Error('Sản phẩm chưa có giá.');
+          }
+          return {
+            id,
+            title: item.title || item.name,
+            price: Number(item.price),
+            original_price: Number(item.original_price ?? item.price),
+            course_count: item.course_count,
+            discount_percent: item.discount_percent,
+            included_courses: item.included_courses,
+          };
+        }));
+        if (active) setQuote({ key: cartKey, products });
+      } catch {
+        if (active) setQuote({ key: cartKey, error: true });
+      }
+    }
+    loadPrices();
+    return () => { active = false; };
+  }, [cartKey, quoteAttempt]);
+  const checkoutItems = quote?.key === cartKey && quote.products
+    ? selectedItems.map((item, i) => ({ ...item, ...quote.products[i], amount: quote.products[i].price })) : [];
 
   const totalAmount = checkoutItems.reduce(
     (sum, c) => sum + Number(c.price ?? c.amount ?? c.amountVnd ?? 0),
@@ -111,6 +148,7 @@ export default function CheckoutPage() {
     savedPaymentMethods.find((m) => m.id === selectedMethodId) || savedPaymentMethods[0] || null;
 
   // State đơn hàng & VietQR
+  const orderCartRef = useRef(null);
   const [orderCode, setOrderCode] = useState(() => generateOrderCode());
   const [qrUrl, setQrUrl] = useState('');
   const [orderPaymentInfo, setOrderPaymentInfo] = useState(null);
@@ -140,7 +178,10 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (checkoutItems.length === 0 || paymentStatus === 'PAID') return;
 
-    const code = orderCode || generateOrderCode();
+    const orderKey = JSON.stringify([cartKey, totalAmount]);
+    const code = orderCartRef.current === orderKey ? orderCode : generateOrderCode();
+    orderCartRef.current = orderKey;
+    let active = true;
     setOrderCode(code);
 
     const bankName = activeMethod?.bank || '';
@@ -160,7 +201,7 @@ export default function CheckoutPage() {
       })
       .then((res) => {
         const orderData = res?.data || res;
-        if (orderData?.order_code) {
+        if (active && orderData?.order_code) {
           setOrderCode(orderData.order_code);
           setOrderPaymentInfo(orderData);
           const resolvedBank = orderData.bank_gateway || bankName;
@@ -171,7 +212,8 @@ export default function CheckoutPage() {
       .catch((err) => {
         console.warn('[Checkout] Order creation error:', err.message);
       });
-  }, [totalAmount, checkoutItems.length, activeMethod?.id]);
+    return () => { active = false; };
+  }, [cartKey, totalAmount, checkoutItems.length, activeMethod?.id]);
 
   // Bộ đếm lùi thời gian QR (15 phút)
   useEffect(() => {
@@ -211,10 +253,17 @@ export default function CheckoutPage() {
       }
     });
 
+    const unsubVip = realtimeClient.on('VIP_UPDATED', () => {
+      if (checkoutItems.some((c) => String(c.id).startsWith('PLAN:'))) {
+        handlePaymentConfirmed(orderCode, { alreadyVerified: true });
+      }
+    });
+
     return () => {
       unsubOrderPaid();
       unsubWallet();
       unsubEnrollment();
+      unsubVip();
     };
   }, [paymentStatus, orderCode, checkoutItems.length]);
 
@@ -264,8 +313,11 @@ export default function CheckoutPage() {
         confirmedOrderRef.current = resolvedCode;
       }
 
+      const regularCourseItems = itemsToEnroll.filter((c) => !String(c.id).startsWith('PLAN:'));
+      const hasPlanItem = itemsToEnroll.some((c) => String(c.id).startsWith('PLAN:'));
+
       // Đảm bảo ghi danh trên Backend (webhook SePay thường đã tạo Enrollment sẵn nên bỏ qua 409)
-      for (const c of itemsToEnroll) {
+      for (const c of regularCourseItems) {
         try {
           await coursesApi.enroll(c.id);
         } catch (enrollErr) {
@@ -275,7 +327,7 @@ export default function CheckoutPage() {
         }
       }
 
-      // Đồng bộ lại thông tin user (wallet_balance), giao dịch ví & danh sách khóa học đã đăng ký trên cả 2 store
+      // Đồng bộ lại thông tin user (wallet_balance, is_vip), giao dịch ví & danh sách khóa học đã đăng ký trên cả 2 store
       try {
         const me = await authApi.getCurrentUser();
         if (me) useAppStore.getState().updateUser(me);
@@ -283,12 +335,13 @@ export default function CheckoutPage() {
       await Promise.all([
         useAppStore.getState().fetchEnrolledCourses?.(),
         useAgentStore.getState().fetchEnrolledCourses?.(),
+        useAgentStore.getState().fetchCourses?.(),
         useAppStore.getState().fetchWalletTransactions?.(),
         useAppStore.getState().fetchNotifications?.(),
       ]);
 
       // Tìm lesson_id đầu tiên thực tế để điều hướng nút "Vào Không gian Học tập"
-      const firstCourse = itemsToEnroll[0];
+      const firstCourse = regularCourseItems[0];
       if (firstCourse?.first_lesson_id) {
         setFirstLearnRoute(`/learn/${firstCourse.first_lesson_id}`);
       } else if (firstCourse?.id) {
@@ -299,6 +352,8 @@ export default function CheckoutPage() {
         } catch {
           setFirstLearnRoute(`/courses/${firstCourse.id}`);
         }
+      } else if (hasPlanItem) {
+        setFirstLearnRoute('/catalog');
       }
 
       setPaymentStatus('PAID');
@@ -406,9 +461,13 @@ export default function CheckoutPage() {
         const me = await authApi.getCurrentUser();
         if (me) useAppStore.getState().updateUser(me);
       } catch { }
-      await useAgentStore.getState().fetchEnrolledCourses?.();
+      await Promise.all([
+        useAgentStore.getState().fetchCourses?.(),
+        useAgentStore.getState().fetchEnrolledCourses?.(),
+      ]);
 
-      const firstCourse = checkoutItems[0];
+      const regularCourseItems = checkoutItems.filter((c) => !String(c.id).startsWith('PLAN:'));
+      const firstCourse = regularCourseItems[0];
       if (firstCourse?.first_lesson_id) {
         setFirstLearnRoute(`/learn/${firstCourse.first_lesson_id}`);
       } else if (firstCourse?.id) {
@@ -419,6 +478,8 @@ export default function CheckoutPage() {
         } catch {
           setFirstLearnRoute(`/courses/${firstCourse.id}`);
         }
+      } else {
+        setFirstLearnRoute('/catalog');
       }
 
       setIsConfirmPayModalOpen(false);
@@ -443,6 +504,14 @@ export default function CheckoutPage() {
     const secs = totalSec % 60;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
+
+  if (selectedItems.length && !checkoutItems.length && paymentStatus !== 'PAID') {
+    return quote?.key === cartKey && quote.error ? (
+      <div role="alert">Không thể xác nhận giá hiện hành.
+        <button onClick={() => { setQuote(null); setQuoteAttempt(n => n + 1); }}>Thử lại</button>
+      </div>
+    ) : <div role="status">Đang đối chiếu giá khóa học…</div>;
+  }
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-10 transition-colors">
@@ -925,7 +994,7 @@ export default function CheckoutPage() {
                 <div className="flex flex-wrap items-center justify-center gap-6 pt-2 text-[11px] text-slate-400">
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Chứng chỉ bảo mật PCI-DSS & Napas 24/7</span>
+                    <span>Cổng thanh toán mô phỏng Sandbox (Đồ án)</span>
                   </span>
                   <span className="flex items-center gap-1">
                     <Lock className="w-4 h-4 text-blue-600" />

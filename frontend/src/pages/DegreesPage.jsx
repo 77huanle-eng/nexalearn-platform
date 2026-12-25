@@ -32,6 +32,45 @@ import { realtimeClient } from '../api/streamClient';
 // 1. DATA REPOSITORY: ACCREDITED UNIVERSITY DEGREE PROGRAMS (NO PLACEHOLDERS)
 // =========================================================================
 
+function formatUpcomingDeadline(month, day, year) {
+  const now = new Date();
+  let targetYear = year;
+  const candidate = new Date(Date.UTC(targetYear, month - 1, day, 23, 59, 59));
+  if (candidate < now) {
+    targetYear = now.getUTCFullYear() + 1;
+  }
+  return `${String(day).padStart(2, '0')} Tháng ${month}, ${targetYear}`;
+}
+
+function classifyWebinarByDate(wb) {
+  const base = { ...wb };
+  if (base.type === 'recorded' || base.event_status === 'recorded') {
+    return { ...base, event_status: 'recorded' };
+  }
+  if (base.event_status === 'past') {
+    return {
+      ...base,
+      type: 'recorded',
+      tag: base.tag || 'ĐÃ DIỄN RA • XEM LẠI',
+      seatsLeft: null,
+      event_status: 'past',
+    };
+  }
+  if (base.scheduledAt) {
+    const sched = new Date(base.scheduledAt);
+    if (!Number.isNaN(sched.getTime()) && sched < new Date()) {
+      return {
+        ...base,
+        type: 'recorded',
+        tag: 'ĐÃ DIỄN RA • XEM LẠI',
+        seatsLeft: null,
+        event_status: 'past',
+      };
+    }
+  }
+  return { ...base, event_status: base.event_status || 'upcoming' };
+}
+
 const DEGREE_PROGRAMS = [
   {
     id: 'illinois-imba',
@@ -46,9 +85,9 @@ const DEGREE_PROGRAMS = [
     tuitionDisplay: '$24,900 USD (~620 triệu VNĐ)',
     durationMonths: 24,
     durationDisplay: '24 - 36 Tháng (Linh hoạt)',
-    deadline: '15 Tháng 11, 2026',
+    deadline: formatUpcomingDeadline(11, 15, 2026),
     admissionType: 'Performance-based Admission (Xét qua năng lực)',
-    rank: '#1 Online MBA về Tỷ lệ Hài lòng • AACSB Accredited',
+    rank: 'Online MBA tham khảo theo chương trình đối tác (dữ liệu đồ án)',
     credits: '72 Tín chỉ',
     featured: true,
   },
@@ -65,9 +104,9 @@ const DEGREE_PROGRAMS = [
     tuitionDisplay: '$16,800 USD (~420 triệu VNĐ)',
     durationMonths: 36,
     durationDisplay: '36 - 72 Tháng',
-    deadline: '01 Tháng 12, 2026',
+    deadline: formatUpcomingDeadline(12, 1, 2026),
     admissionType: 'Xét tuyển học bạ THPT hoặc Tín chỉ chuyển tiếp',
-    rank: 'Học thuật do Goldsmiths phát triển • Top UK Degrees',
+    rank: 'Chương trình tham khảo (dữ liệu mô phỏng trong đồ án)',
     credits: '360 UK Credits (120 ECTS)',
     featured: true,
   },
@@ -86,7 +125,7 @@ const DEGREE_PROGRAMS = [
     durationDisplay: '12 - 24 Tháng',
     deadline: 'Tuyển sinh mở quanh năm (Không cần GRE/GMAT)',
     admissionType: '100% Nhận học theo năng lực làm bài',
-    rank: 'Tích hợp Mật mã Hậu lượng tử NIST PQC & AI Lab',
+    rank: 'Thông tin minh họa trong đồ án',
     credits: '30 Tín chỉ học thuật',
     featured: true,
   },
@@ -103,9 +142,9 @@ const DEGREE_PROGRAMS = [
     tuitionDisplay: '$32,000 USD (~800 triệu VNĐ)',
     durationMonths: 24,
     durationDisplay: '12 - 36 Tháng',
-    deadline: '20 Tháng 11, 2026',
+    deadline: formatUpcomingDeadline(11, 20, 2026),
     admissionType: 'Hồ sơ năng lực & Bài kiểm tra đầu vào Python/SQL',
-    rank: '#1 Trường Đại học Công lập Hoa Kỳ về Khoa học Dữ liệu',
+    rank: 'Chương trình tham khảo (dữ liệu mô phỏng trong đồ án)',
     credits: '34 Tín chỉ',
     featured: false,
   },
@@ -122,9 +161,9 @@ const DEGREE_PROGRAMS = [
     tuitionDisplay: '$26,500 USD (~660 triệu VNĐ)',
     durationMonths: 24,
     durationDisplay: '24 Tháng',
-    deadline: '10 Tháng 12, 2026',
+    deadline: formatUpcomingDeadline(12, 10, 2026),
     admissionType: 'Xét duyệt hồ sơ học thuật & Thư giới thiệu',
-    rank: 'Top 10 Trường Đại học Đỉnh cao Thế giới',
+    rank: 'Chương trình tham khảo (dữ liệu mô phỏng trong đồ án)',
     credits: '180 ECTS',
     featured: false,
   },
@@ -141,9 +180,9 @@ const DEGREE_PROGRAMS = [
     tuitionDisplay: '$18,500 USD (~460 triệu VNĐ)',
     durationMonths: 18,
     durationDisplay: '12 - 18 Tháng',
-    deadline: '05 Tháng 12, 2026',
+    deadline: formatUpcomingDeadline(12, 5, 2026),
     admissionType: 'Xét tuyển linh hoạt cho người đã đi làm',
-    rank: 'Top 50 Hoa Kỳ • Tích hợp Chuyển đổi số & AI',
+    rank: 'Chương trình tham khảo (dữ liệu mô phỏng trong đồ án)',
     credits: '30 Tín chỉ',
     featured: false,
   },
@@ -160,9 +199,9 @@ const DEGREE_PROGRAMS = [
     tuitionDisplay: '$14,900 USD (~370 triệu VNĐ)',
     durationMonths: 24,
     durationDisplay: '12 - 36 Tháng',
-    deadline: '18 Tháng 11, 2026',
+    deadline: formatUpcomingDeadline(11, 18, 2026),
     admissionType: 'Chuyển tiếp tối đa đến 90 tín chỉ đại học cũ',
-    rank: 'Chương trình Cử nhân Hoàn thành Tiết kiệm nhất Hoa Kỳ',
+    rank: 'Chương trình tham khảo (dữ liệu mô phỏng trong đồ án)',
     credits: '120 Tín chỉ Cử nhân',
     featured: false,
   },
@@ -179,9 +218,9 @@ const DEGREE_PROGRAMS = [
     tuitionDisplay: '$19,200 USD (~480 triệu VNĐ)',
     durationMonths: 36,
     durationDisplay: '36 Tháng',
-    deadline: '30 Tháng 11, 2026',
+    deadline: formatUpcomingDeadline(11, 30, 2026),
     admissionType: 'Nhập học mở theo tiến độ học trực tuyến',
-    rank: '#1 Trường Đổi Mới Sáng Tạo Nhất Nước Mỹ (U.S. News)',
+    rank: 'Chương trình tham khảo (dữ liệu mô phỏng trong đồ án)',
     credits: '120 Tín chỉ',
     featured: false,
   },
@@ -192,6 +231,7 @@ const WEBINARS_DATA = [
   {
     id: 'webinar-1',
     type: 'live',
+    scheduledAt: '2026-11-12T12:30:00Z',
     tag: 'TRỰC TIẾP (LIVE WEBINAR)',
     date: '19:30 - Thứ Tư, 12 Tháng 11, 2026',
     title: 'Quy trình Tuyển sinh & Cơ hội Học bổng iMBA University of Illinois',
@@ -202,6 +242,7 @@ const WEBINARS_DATA = [
   {
     id: 'webinar-2',
     type: 'live',
+    scheduledAt: '2026-11-15T13:00:00Z',
     tag: 'TRỰC TIẾP (LIVE WEBINAR)',
     date: '20:00 - Thứ Bảy, 15 Tháng 11, 2026',
     title: 'Nhận học theo năng lực: Học Thạc sĩ Khoa học Dữ liệu không cần GRE/GMAT',
@@ -219,7 +260,7 @@ const WEBINARS_DATA = [
     university: 'University of London',
     views: '3,420 lượt xem',
   },
-];
+].map(classifyWebinarByDate);
 
 // Đội ngũ Giảng viên Đẳng cấp
 const FACULTY_DATA = [
@@ -304,9 +345,9 @@ const FAQ_DATA = [
       'Bạn KHÔNG phải đóng trọn gói toàn bộ học phí một lần. Bạn chỉ thanh toán học phí theo từng môn học (pay-as-you-go) khi bạn đăng ký môn vào đầu mỗi kỳ học, giúp bạn chủ động hoàn toàn về mặt tài chính.',
   },
   {
-    question: 'Văn bằng có được tích hợp chứng thực chữ ký số hậu lượng tử NIST PQC không?',
+    question: 'NexaLearn có trực tiếp cấp văn bằng quốc tế không?',
     answer:
-      'Hệ sinh thái NexaLearn AI Platform V9 tích hợp tiêu chuẩn chữ ký số hậu lượng tử CRYSTALS-Dilithium5 cùng mã băm SHA-256. Bảng điểm và chứng chỉ hoàn thành môn học đều có thể xác thực công khai toàn cầu, chống giả mạo tuyệt đối trước các siêu máy tính lượng tử.',
+      'NexaLearn cấp chứng chỉ hoàn thành các khóa trên hệ thống. Thông tin chương trình quốc tế trên trang này là ví dụ tham khảo và cần kiểm tra trực tiếp với từng trường.',
   },
 ];
 
@@ -361,7 +402,7 @@ export default function DegreesPage() {
       const wbRes = await degreesApi.getWebinars();
       const wbItems = Array.isArray(wbRes) ? wbRes : wbRes?.items || [];
       if (wbItems.length > 0) {
-        setWebinars(wbItems);
+        setWebinars(wbItems.map(classifyWebinarByDate));
       }
     } catch { }
 
@@ -544,6 +585,9 @@ export default function DegreesPage() {
 
   return (
     <div className="space-y-12 pb-20">
+      <div role="note" className="mx-auto my-3 max-w-6xl rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        Dữ liệu minh họa cho đồ án. Thông tin tuyển sinh, học phí và văn bằng cần được xác nhận trực tiếp với cơ sở đào tạo.
+      </div>
       {/* ========================================================================= */}
       {/* 1. HERO SECTION (NEXALEARN SIGNATURE DARK UI #10182B)                   */}
       {/* ========================================================================= */}
@@ -1046,10 +1090,10 @@ export default function DegreesPage() {
           <div>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
               <Video className="w-6 h-6 text-red-500" />
-              <span>Hội thảo trực tuyến & Buổi thông tin sắp diễn ra</span>
+              <span>Hội thảo trực tuyến & Lưu trữ sự kiện</span>
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Gặp gỡ trực tiếp ban tuyển sinh quốc tế và cựu học viên để được giải đáp mọi thắc mắc
+              Tự động phân loại sự kiện sắp diễn ra và bản ghi đã kết thúc theo thời gian thực
             </p>
           </div>
         </div>
@@ -1385,7 +1429,7 @@ export default function DegreesPage() {
                     Nhận Cẩm Nang Tuyển Sinh & Học Bổng
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Tài liệu chính thức từ ban tuyển sinh các trường đại học đối tác
+                    Nội dung tham khảo về chương trình đào tạo
                   </p>
                 </div>
               </div>

@@ -275,7 +275,7 @@ def summarize_lesson(
         raise HTTPException(status_code=404, detail="Không tìm thấy bài học.")
     title = lesson.title if lesson else f"Bài học số {req.lesson_id}"
     content = (req.text_content or "").strip() or _get_lesson_context(db, req.lesson_id) or title
-    return SummarizerService.summarize_lesson(
+    summary = SummarizerService.summarize_lesson(
         transcript=content,
         target_lang=req.lang or "vi",
         lesson_id=req.lesson_id,
@@ -283,6 +283,9 @@ def summarize_lesson(
         user_id=current_user.id,
         db=db,
     )
+    if summary.get("source") in ("fallback", "mock"):
+        raise HTTPException(status_code=503, detail="Dịch vụ tóm tắt hiện không khả dụng.")
+    return summary
 
 
 @router.post("/podcast")
@@ -325,6 +328,8 @@ def generate_flashcards_post(
         db=db,
         target_lang=req.lang or "vi",
     )
+    if flashcard_data.get("source") in ("fallback", "mock"):
+        raise HTTPException(status_code=503, detail="Dịch vụ tạo thẻ ôn tập hiện không khả dụng.")
     return {
         "cards": flashcard_data.get("cards", []),
         "flashcards": flashcard_data.get("flashcards", []),
@@ -426,12 +431,13 @@ def get_podcast(
         lang=target_lang,
         force_regenerate=force_regenerate,
     )
-    if not active.get("success") and not os.path.isfile(active.get("filepath") or ""):
-        raise HTTPException(status_code=503, detail="Dịch vụ tạo âm thanh Podcast hiện không khả dụng.")
-
-    dur_sec = measure_mp3_duration_seconds(active.get("filepath"))
-    dur_str = _format_duration_mmss(dur_sec)
+    audio_path = active.get("filepath") or ""
+    dur_sec = measure_mp3_duration_seconds(audio_path) if os.path.isfile(audio_path) else 0
     active_url = active.get("relative_url")
+    if not active.get("success") or not active_url or dur_sec <= 0:
+        raise HTTPException(status_code=503, detail="Chưa tạo được MP3 hợp lệ. Vui lòng thử lại.")
+
+    dur_str = _format_duration_mmss(dur_sec)
     active_transcript = active.get("transcript") or (
         f"Welcome to the AI audio summary for {title}."
         if target_lang == "en"
@@ -455,8 +461,8 @@ def get_podcast(
         "transcript": active_transcript,
         "audio_url_vi": active_url if target_lang == "vi" else other_cached_url,
         "audio_url_en": active_url if target_lang == "en" else other_cached_url,
-        "transcript_vi": active_transcript if target_lang == "vi" else f"Bản tóm tắt âm thanh bài học {title}.",
-        "transcript_en": active_transcript if target_lang == "en" else f"Welcome to the AI audio summary for {title}.",
+        "transcript_vi": active_transcript if target_lang == "vi" else None,
+        "transcript_en": active_transcript if target_lang == "en" else None,
         "duration": dur_str,
         "duration_seconds": dur_sec,
         "degraded": not bool(active.get("success", True)),
@@ -492,6 +498,8 @@ def get_flashcards(
         db=db,
         target_lang=lang,
     )
+    if flashcard_data.get("source") in ("fallback", "mock"):
+        raise HTTPException(status_code=503, detail="Dịch vụ tạo thẻ ôn tập hiện không khả dụng.")
     cards = flashcard_data.get("flashcards", [])
     return {
         "cards": cards,
@@ -1316,7 +1324,7 @@ def ask_coursera_coach(
         ]
         student_section = (
             f"- Học viên đang đăng nhập: {current_user.full_name or current_user.email}\n"
-            f"- Số chứng chỉ NIST PQC đã đạt: {int(my_certs_count)}\n"
+            f"- Số chứng chỉ NexaLearn đã đạt: {int(my_certs_count)}\n"
             f"- Điểm kỹ năng AI: {float(profile.skill_score or 0) if profile else 0.0:.1f}% | Chuỗi học: {int(profile.learning_streak or 0) if profile else 0} ngày\n"
             f"- Khóa học đang theo học ({len(enrolled_lines)}):\n"
             + ("\n".join(enrolled_lines) if enrolled_lines else "  (Chưa đăng ký khóa học nào)")
@@ -1336,7 +1344,7 @@ def ask_coursera_coach(
         "- Các phân hệ chính đang hoạt động:\n"
         "  1. Khám phá & học khóa học đa ngành (/catalog, /my-courses) tích hợp Xưởng AI tạo khóa học mới khi chưa có khóa phù hợp.\n"
         "  2. Phòng học thông minh (/learn/:id) có Video, phụ đề song ngữ, Podcast AI, Flashcards, Ghi chú thời gian thực và Trợ giảng NexaLearn AI Coach.\n"
-        "  3. Chứng chỉ số bảo mật hậu lượng tử NIST PQC (CRYSTALS-Dilithium) — cấp tự động khi hoàn thành đầy đủ bài học và vượt qua bài thi Quiz (/quiz/:id).\n"
+        "  3. Chứng chỉ hoàn thành khóa học NexaLearn có mã xác thực và QR tra cứu — cấp tự động khi hoàn thành đầy đủ bài học và vượt qua bài thi Quiz (/quiz/:id).\n"
         "  4. Code Sandbox (/sandbox) hỗ trợ chạy và chấm điểm trực tiếp C++20, Python 3, Java 21, Node.js.\n"
         "  5. Phòng Phỏng vấn AI đa ngành 4 giai đoạn khóa tuần tự (/mock-interview) có khung AI tạo bộ đề cho mọi ngành nghề.\n"
         "  6. Bằng cấp Đại học trực tuyến (/degrees) & Cổng Đối tác Trường học – Liên kết Doanh nghiệp (/partners).\n"

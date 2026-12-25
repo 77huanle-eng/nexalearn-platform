@@ -29,6 +29,7 @@ def health_check():
 
 
 @router.get("/health/db", response_model=HealthDBResponse)
+@router.get("/api/v1/health/db", response_model=HealthDBResponse)
 def health_db_check(db: Session = Depends(get_db)):
     """Kiểm tra kết nối database MySQL."""
     try:

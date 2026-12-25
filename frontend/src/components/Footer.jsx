@@ -24,6 +24,8 @@ export default function Footer() {
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-[11px] font-medium text-slate-300">
             <Link to="/catalog" className="hover:text-[#FF6A00]">{t('explore')}</Link>
+            <Link to="/privacy" className="hover:text-[#FF6A00]">Bảo mật</Link>
+            <Link to="/terms" className="hover:text-[#FF6A00]">Điều khoản</Link>
             <Link to="/degrees" className="hover:text-[#FF6A00]">{t('degrees')}</Link>
             <Link to="/partners" className="hover:text-[#FF6A00]">Đối tác</Link>
             <Link to="/sandbox" className="hover:text-[#FF6A00]">Sandbox</Link>
@@ -70,7 +72,7 @@ export default function Footer() {
             <ul className="space-y-2 text-[11px]">
               <li><Link to="/mock-interview" className="hover:text-[#FF6A00] transition">{t('mockInterview')}</Link></li>
               <li><Link to="/thesis-generator" className="hover:text-[#FF6A00] transition">{t('thesisGenerator')}</Link></li>
-              <li><Link to="/quiz/1" className="hover:text-[#FF6A00] transition">{t('quizCertificates')}</Link></li>
+              <li><Link to="/my-courses" className="hover:text-[#FF6A00] transition">{t('quizCertificates')}</Link></li>
             </ul>
           </div>
 
@@ -84,8 +86,8 @@ export default function Footer() {
               <li><Link to="/help" className="hover:text-[#FF6A00] transition">{t('helpCenter')}</Link></li>
               <li><Link to="/updates" className="hover:text-[#FF6A00] transition">{t('platformUpdates')}</Link></li>
               <li><Link to="/forums" className="hover:text-[#FF6A00] transition">{t('forums')}</Link></li>
-              <li><a href="#" className="hover:text-[#FF6A00] transition">{t('privacyPolicy')}</a></li>
-              <li><a href="#" className="hover:text-[#FF6A00] transition">{t('termsOfService')}</a></li>
+              <li><Link to="/privacy" className="hover:text-[#FF6A00] transition">{t('privacyPolicy')}</Link></li>
+              <li><Link to="/terms" className="hover:text-[#FF6A00] transition">{t('termsOfService')}</Link></li>
             </ul>
           </div>
 
@@ -97,7 +99,7 @@ export default function Footer() {
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1 text-emerald-400">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>ISO 27001 & OWASP Top 10 Certified</span>
+              <span>Cổng học tập NexaLearn</span>
             </span>
             <span className="hidden sm:inline">•</span>
             <span>Learn. Code. Grow.</span>

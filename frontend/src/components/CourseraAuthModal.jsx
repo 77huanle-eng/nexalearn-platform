@@ -47,7 +47,6 @@ export default function CourseraAuthModal() {
   const [oauthEmail, setOauthEmail] = useState('');
   const [oauthFullName, setOauthFullName] = useState('');
   const [oauthLoadingProvider, setOauthLoadingProvider] = useState('');
-  const [legalView, setLegalView] = useState(null); // null | 'terms' | 'privacy'
 
   const emailInputRef = useRef(null);
   const passwordInputRef = useRef(null);
@@ -899,51 +898,11 @@ export default function CourseraAuthModal() {
           </>
         )}
 
-        {/* Inline Legal Notice Panel (Điều khoản dịch vụ & Chính sách quyền riêng tư) */}
-        {legalView && (
-          <div className="mt-4 p-3.5 rounded-xl bg-[#080D1C] border border-[#27334B] text-[11px] text-slate-300 space-y-2 animate-in fade-in">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-[#FF6A00]">
-                {legalView === 'terms' ? 'Điều khoản dịch vụ NexaLearn' : 'Chính sách quyền riêng tư NexaLearn'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setLegalView(null)}
-                className="text-slate-400 hover:text-white cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
-            {legalView === 'terms' ? (
-              <p className="leading-relaxed text-slate-400">
-                Học viên cam kết sử dụng tài khoản trung thực khi tham gia khóa học, bài thi trắc nghiệm và cấp chứng chỉ số NIST PQC. Mọi nội dung học liệu và chứng chỉ thuộc quyền sở hữu trí tuệ của NexaLearn AI Platform và đối tác đào tạo.
-              </p>
-            ) : (
-              <p className="leading-relaxed text-slate-400">
-                NexaLearn chỉ thu thập thông tin định danh cần thiết (họ tên, email, ảnh đại diện, liên kết OAuth) để đồng bộ tiến độ học tập và cấp văn bằng. Mật khẩu được mã hóa PBKDF2-HMAC-SHA256 và không chia sẻ dữ liệu cá nhân cho bên thứ ba trái phép.
-              </p>
-            )}
-          </div>
-        )}
-
         {/* Terms and Privacy Policy Footer */}
         <p className="text-[11px] text-slate-400 text-center leading-relaxed mt-4">
           Bằng việc tiếp tục, bạn đồng ý với{' '}
-          <button
-            type="button"
-            onClick={() => setLegalView((v) => (v === 'terms' ? null : 'terms'))}
-            className="text-slate-300 underline hover:text-[#FF6A00] cursor-pointer"
-          >
-            Điều khoản dịch vụ
-          </button>{' '}
-          và{' '}
-          <button
-            type="button"
-            onClick={() => setLegalView((v) => (v === 'privacy' ? null : 'privacy'))}
-            className="text-slate-300 underline hover:text-[#FF6A00] cursor-pointer"
-          >
-            Chính sách quyền riêng tư
-          </button>{' '}
+          <a className="underline" href="/terms" target="_blank" rel="noreferrer">Điều khoản dịch vụ</a>{' '}
+          và <a className="underline" href="/privacy" target="_blank" rel="noreferrer">Chính sách quyền riêng tư</a>{' '}
           của NexaLearn.
         </p>
       </div>

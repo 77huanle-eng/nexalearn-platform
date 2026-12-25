@@ -4,6 +4,8 @@ from datetime import datetime
 from typing import Tuple
 from xml.sax.saxutils import escape
 
+from app.core.config import settings
+
 logger = logging.getLogger(__name__)
 
 # Module-relative storage path: backend/storage/certificates
@@ -79,6 +81,8 @@ class CertificateGenerator:
         font_regular, font_bold = _ensure_unicode_fonts()
 
         try:
+            from reportlab.graphics.barcode.qr import QrCodeWidget
+            from reportlab.graphics.shapes import Drawing
             from reportlab.lib import colors
             from reportlab.lib.pagesizes import landscape, letter
             from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -141,7 +145,7 @@ class CertificateGenerator:
 
             elements = [
                 Spacer(1, 20),
-                Paragraph("TRƯỜNG ĐẠI HỌC CÔNG NGHỆ TP.HCM (HUTECH) & NEXALEARN AI", title_style),
+                Paragraph("NEXALEARN", title_style),
                 Spacer(1, 10),
                 Paragraph("CHỨNG CHỈ HOÀN THÀNH XUẤT SẮC KHÓA HỌC", subtitle_style),
                 Spacer(1, 25),
@@ -160,7 +164,7 @@ class CertificateGenerator:
                 [
                     Paragraph(f"<b>Mã chứng chỉ:</b> {safe_cert}", subtitle_style),
                     Paragraph(f"<b>Ngày cấp:</b> {date_str}", subtitle_style),
-                    Paragraph("<b>Xác thực:</b> Hệ thống AI Giáo dục", subtitle_style),
+                    Paragraph("<b>Xác thực:</b> Quét mã QR", subtitle_style),
                 ]
             ]
             t = Table(footer_data, colWidths=[240, 240, 240])
@@ -173,6 +177,14 @@ class CertificateGenerator:
                 )
             )
             elements.append(t)
+            verification_url = f"{settings.FRONTEND_URL.rstrip('/')}/verify/{safe_code}"
+            widget = QrCodeWidget(verification_url)
+            x0, y0, x1, y1 = widget.getBounds()
+            size = 70
+            qr = Drawing(size, size, transform=[size / (x1 - x0), 0, 0, size / (y1 - y0), 0, 0])
+            qr.add(widget)
+            qr.hAlign = "CENTER"
+            elements.extend((Spacer(1, 8), qr))
 
             doc.build(elements)
             logger.info(f"[+] Da xuat thanh cong chung chi PDF: {filepath}")

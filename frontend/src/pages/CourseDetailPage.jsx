@@ -5,6 +5,7 @@ import { parseFastAPIError } from '../api/axiosClient';
 import { useAppStore } from '../store/useAppStore';
 import { useAgentStore } from '../store/useAgentStore';
 import { realtimeClient } from '../api/streamClient';
+import NexaVideoPlayer from '../components/NexaVideoPlayer';
 import {
   Star,
   BookOpen,
@@ -20,6 +21,9 @@ import {
   ShoppingCart,
   Check,
   Lock,
+  Crown,
+  Tv,
+  Wallet,
 } from 'lucide-react';
 
 export default function CourseDetailPage() {
@@ -31,6 +35,7 @@ export default function CourseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [expandedModules, setExpandedModules] = useState({});
   const [isEnrolled, setIsEnrolled] = useState(false);
+  const [activePreviewIndex, setActivePreviewIndex] = useState(0);
 
   useEffect(() => {
     fetchCourseDetail();
@@ -77,6 +82,7 @@ export default function CourseDetailPage() {
 
     if (loadedCourse) {
       setCourse(loadedCourse);
+      setActivePreviewIndex(0);
       if (loadedCourse?.modules?.[0]?.id) {
         setExpandedModules({ [loadedCourse.modules[0].id]: true });
       }
@@ -166,7 +172,14 @@ export default function CourseDetailPage() {
   }
 
   const allLessons = (course?.modules || []).flatMap((m) => m?.lessons || []);
+  const previewLessons = Array.isArray(course?.preview_lessons) ? course.preview_lessons : [];
+  const activePreviewLesson = previewLessons[activePreviewIndex] || previewLessons[0] || null;
+  const isVipUnlocked = Boolean(course?.vip_unlocked);
   const firstLesson = allLessons?.[0] || null;
+  const nextLesson = allLessons.find((lesson) => !lesson.is_completed) || firstLesson;
+  const learnRoute = nextLesson?.lesson_type === 'QUIZ'
+    ? `/quiz/lesson/${nextLesson.id}`
+    : (nextLesson?.id ? `/learn/${nextLesson.id}` : null);
   const firstQuizLesson =
     allLessons.find((l) => (l?.lesson_type || l?.type || '').toLowerCase() === 'quiz') || null;
   const derivedSkills =
@@ -210,7 +223,7 @@ export default function CourseDetailPage() {
           </h1>
 
           <p className="text-xs sm:text-sm text-blue-100 font-normal leading-relaxed max-w-3xl line-clamp-3 sm:line-clamp-none">
-            {course.description}
+            {(course.description || '').replace(/\s*\(?(?:Nguồn|Source|Link|Video)?[:\-]?\s*https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\S*\)?/gi, '').trim()}
           </p>
 
           <div className="flex flex-wrap items-center gap-3 sm:gap-6 pt-1 sm:pt-2 text-xs text-blue-100">
@@ -229,7 +242,7 @@ export default function CourseDetailPage() {
             <div>
               <span className="text-blue-300 block text-[10px] sm:text-[11px]">Xác thực chứng chỉ:</span>
               <strong className="text-emerald-300 text-xs sm:text-sm flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> NIST PQC Verified
+                <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Chứng chỉ NexaLearn
               </strong>
             </div>
           </div>
@@ -279,6 +292,15 @@ export default function CourseDetailPage() {
                 className="px-8 py-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition shadow-lg flex items-center gap-2 cursor-pointer"
               >
                 <span>Vào Học Tiếp</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : isVipUnlocked ? (
+              <button
+                onClick={handleEnroll}
+                className="px-8 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm transition shadow-lg flex items-center gap-2 cursor-pointer"
+              >
+                <Crown className="w-4 h-4" />
+                <span>Mở Khóa Bằng VIP (0 ₫)</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : course.is_free ? (
@@ -336,11 +358,183 @@ export default function CourseDetailPage() {
                   <span>Mua Khóa Học Ngay ({course.price ? `${course.price.toLocaleString('vi-VN')} ₫` : 'Miễn Phí'})</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isAuthenticated) {
+                      openAuthModal('signup');
+                      addToast({
+                        type: 'info',
+                        title: 'Đăng nhập để đăng ký VIP',
+                        message: 'Đăng nhập để mở khóa toàn bộ khóa học với Gói Hội viên VIP từ 199.000 ₫/tháng.',
+                      });
+                      return;
+                    }
+                    const vipPlan = {
+                      id: 'PLAN:VIP_MONTHLY',
+                      title: 'Hội viên VIP Tháng (All-in-One)',
+                      partner: 'NexaLearn All-Access',
+                      price: 199000,
+                      amount: 199000,
+                      original_price: 490000,
+                      is_plan: true,
+                    };
+                    addToCart(vipPlan);
+                    navigate('/checkout', { state: { course: vipPlan } });
+                  }}
+                  className="px-5 py-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/60 text-amber-200 font-bold text-sm transition flex items-center gap-2 cursor-pointer"
+                >
+                  <Crown className="w-4 h-4 text-amber-300" />
+                  <span>Hoặc Mở Toàn Bộ bằng VIP (199k/tháng)</span>
+                </button>
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {/* ==================== 1B. HỌC THỬ CÔNG KHAI (FREE PREVIEW VIDEO CHO KHÁCH) ==================== */}
+      {!isEnrolled && !isVipUnlocked && previewLessons.length > 0 && (
+        <section
+          id="free-preview-player"
+          className="scroll-mt-24 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 shadow-sm space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 mb-1.5">
+                <Tv className="w-3.5 h-3.5" />
+                <span>Học thử công khai miễn phí • Không cần đăng nhập</span>
+              </div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
+                Xem thử {previewLessons.length} video đầu tiên trước khi quyết định mua khóa
+              </h2>
+            </div>
+
+            {/* Preview Lesson Switcher */}
+            <div className="flex flex-wrap items-center gap-2">
+              {previewLessons.map((pl, idx) => (
+                <button
+                  key={pl.id}
+                  type="button"
+                  onClick={() => setActivePreviewIndex(idx)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                    idx === activePreviewIndex
+                      ? 'bg-[#FF6A00] text-white shadow-xs'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <PlayCircle className="w-3.5 h-3.5" />
+                  <span>Video học thử {idx + 1}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* Video Player (NexaLearn Studio Internal Player — zero exposed YouTube UI) */}
+            <div className="lg:col-span-8">
+              {activePreviewLesson?.video_url ? (
+                <NexaVideoPlayer
+                  key={activePreviewLesson.id}
+                  videoUrl={activePreviewLesson.video_url}
+                  isYouTube={Boolean(activePreviewLesson.is_youtube)}
+                  title={activePreviewLesson.title || course.title}
+                  posterUrl={course.thumbnail_url}
+                  durationHint={activePreviewLesson.duration_seconds || 0}
+                  fileSizeBytes={activePreviewLesson.file_size_bytes || 0}
+                  badgeLabel="Học thử"
+                />
+              ) : (
+                <div className="w-full aspect-video rounded-2xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center text-slate-300 p-6 text-center space-y-2">
+                  <PlayCircle className="w-10 h-10 text-[#FF6A00]" />
+                  <p className="text-sm font-bold">{activePreviewLesson?.title}</p>
+                  <p className="text-xs text-slate-400">
+                    Bài học dạng tài liệu đọc thử — xem nội dung đầy đủ sau khi đăng ký.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Conversion Panel next to Preview Video */}
+            <div className="lg:col-span-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 p-4 sm:p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-2.5">
+                <div className="text-[11px] font-black uppercase tracking-wider text-[#FF6A00]">
+                  Đang phát học thử #{activePreviewIndex + 1}
+                </div>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-snug">
+                  {activePreviewLesson?.title}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Bạn đang xem trước bài giảng thật trích từ giáo trình khóa học. Nâng cấp để mở khóa toàn bộ{' '}
+                  <strong>{course.total_lessons || allLessons.length} bài học</strong>, bài thi kiểm tra và chứng chỉ hoàn thành.
+                </p>
+              </div>
+
+              <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-700">
+                {isEnrolled ? (
+                  <button
+                    type="button"
+                    onClick={() => learnRoute && navigate(learnRoute)}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <span>Vào học tiếp</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                ) : course.is_free ? (
+                  <button
+                    type="button"
+                    onClick={handleEnroll}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <span>{isAuthenticated ? 'Đăng Ký Học Miễn Phí' : 'Đăng nhập để ghi danh miễn phí'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const singleItem = {
+                          id: course.id,
+                          partner: course.partner || course.instructor_name || 'NexaLearn',
+                          title: course.title,
+                          price: course.price ?? 0,
+                          amount: course.price ?? 0,
+                          original_price: course.original_price ?? 0,
+                          is_ai_course: course.is_ai_course,
+                          token_cost: course.token_cost_per_query ?? 0,
+                        };
+                        addToCart(singleItem);
+                        navigate('/checkout', { state: { course: singleItem } });
+                      }}
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#FF6A00] hover:bg-[#EA580C] text-white text-xs font-extrabold transition shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <span>Mua khóa học này ({(course.price ?? 0).toLocaleString('vi-VN')} ₫)</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isAuthenticated) {
+                          openAuthModal('signup');
+                          return;
+                        }
+                        navigate('/profile?tab=wallet');
+                      }}
+                      className="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <Wallet className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>{isAuthenticated ? 'Nạp tiền vào Ví Học Viên' : 'Đăng nhập / Nạp Ví để mua'}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ==================== 2. SYLLABUS & CURRICULUM ==================== */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -395,7 +589,8 @@ export default function CourseDetailPage() {
                   {isExpanded && (
                     <div className="px-3 sm:px-5 pb-3 sm:pb-4 pt-1 border-t border-slate-100 dark:border-slate-800/80 divide-y divide-slate-100 dark:divide-slate-800">
                       {mod.lessons?.map((lesson) => {
-                        const isUnlocked = isEnrolled || Boolean(course.is_free) || Boolean(lesson.is_preview) || Boolean(lesson.is_free);
+                        const isPreviewLesson = Boolean(lesson.is_preview) || Boolean(lesson.is_free);
+                        const isUnlocked = isEnrolled || isVipUnlocked || Boolean(course.is_free) || isPreviewLesson;
                         return (
                           <div
                             key={lesson.id}
@@ -404,14 +599,27 @@ export default function CourseDetailPage() {
                                 addToast({
                                   type: 'warning',
                                   title: 'Bài học có khóa 🔒',
-                                  message: 'Vui lòng đăng ký hoặc mua khóa học để mở khóa toàn bộ bài học và bài kiểm tra.',
+                                  message: 'Vui lòng đăng ký, mua khóa học hoặc kích hoạt Gói VIP để mở khóa toàn bộ bài học.',
                                   duration: 3500,
                                 });
                                 return;
                               }
+                              // Nếu khách chưa đăng nhập / chưa mua bấm vào bài học thử: phát ngay tại trình phát Học thử trên trang chi tiết!
+                              if (isPreviewLesson && !isEnrolled && !isVipUnlocked && !course.is_free) {
+                                const pIdx = previewLessons.findIndex((p) => Number(p.id) === Number(lesson.id));
+                                if (pIdx >= 0) {
+                                  setActivePreviewIndex(pIdx);
+                                  document.getElementById('free-preview-player')?.scrollIntoView({ behavior: 'smooth' });
+                                  return;
+                                }
+                              }
+                              if (!isAuthenticated) {
+                                openAuthModal('login');
+                                return;
+                              }
                               navigate(
                                 (lesson.lesson_type?.toLowerCase() === 'quiz' || lesson.type === 'quiz')
-                                  ? `/quiz/${lesson.id}`
+                                  ? `/quiz/lesson/${lesson.id}`
                                   : `/learn/${lesson.id}`
                               );
                             }}
@@ -493,14 +701,14 @@ export default function CourseDetailPage() {
           <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 sm:p-5 space-y-2.5 sm:space-y-3">
             <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs sm:text-sm">
               <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span>Chứng Chỉ Kháng Lượng Tử NIST PQC</span>
+              <span>Chứng chỉ hoàn thành NexaLearn</span>
             </div>
             <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Sau khi hoàn thành 100% video và vượt qua các bài thi Quiz với điểm số ≥ 80%, bạn sẽ nhận được chứng chỉ số PDF có mã xác thực chữ ký lượng tử Dilithium & mã QR tra cứu toàn cầu.
+              Hoàn thành các bài học và đạt yêu cầu của từng bài kiểm tra để nhận chứng chỉ PDF. Mã QR trên chứng chỉ dẫn tới trang xác thực NexaLearn.
             </p>
             {firstQuizLesson?.id ? (
               <button
-                onClick={() => navigate(`/quiz/${firstQuizLesson.id}`)}
+                onClick={() => navigate(`/quiz/lesson/${firstQuizLesson.id}`)}
                 className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Award className="w-4 h-4" />
@@ -508,7 +716,7 @@ export default function CourseDetailPage() {
               </button>
             ) : firstLesson?.id ? (
               <button
-                onClick={() => navigate(`/learn/${firstLesson.id}`)}
+                onClick={() => learnRoute && navigate(learnRoute)}
                 className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Award className="w-4 h-4" />
@@ -539,12 +747,22 @@ export default function CourseDetailPage() {
             <button
               type="button"
               onClick={() => {
-                if (firstLesson?.id) navigate(`/learn/${firstLesson.id}`);
+                if (learnRoute) navigate(learnRoute);
                 else addToast({ type: 'info', title: 'Chưa có bài học', message: 'Khóa học này hiện chưa có bài học khả dụng.' });
               }}
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer"
             >
               <span>Vào Học Tiếp</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : isVipUnlocked ? (
+            <button
+              type="button"
+              onClick={handleEnroll}
+              className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-md flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition cursor-pointer"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span>Mở bằng VIP</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           ) : course.is_free ? (

@@ -4,14 +4,21 @@ Thực thi mã nguồn trong subprocess cô lập (`python -I`, `node`, `g++`), 
 phân tích độ phức tạp thuật toán (Big O) bằng AST và rà quét tĩnh bảo mật (AST Security Analysis).
 """
 import ast
+import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import time
 from typing import Any, Dict, List, Optional, Tuple, Union
+
+try:
+    import resource
+except ImportError:  # pragma: no cover - Windows lacks POSIX resource module
+    resource = None
 
 
 class _ComplexitySecurityVisitor(ast.NodeVisitor):
@@ -282,6 +289,32 @@ class CodeSandboxTool:
     def _win_creation_flags() -> int:
         return int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if os.name == "nt" else 0
 
+    @staticmethod
+    def _preexec_limits(timeout_seconds: int, as_limit_mb: int = 1024):
+        if resource is None or os.name == "nt":
+            return None
+
+        def _apply() -> None:
+            cpu_sec = max(2, int(timeout_seconds) + 1)
+            for limit_name, soft, hard in (
+                (getattr(resource, "RLIMIT_CPU", None), cpu_sec, cpu_sec + 1),
+                (getattr(resource, "RLIMIT_FSIZE", None), 1024 * 1024, 1024 * 1024),
+                (getattr(resource, "RLIMIT_NOFILE", None), 64, 64),
+                (getattr(resource, "RLIMIT_AS", None), as_limit_mb * 1024 * 1024, as_limit_mb * 1024 * 1024),
+            ):
+                if limit_name is None:
+                    continue
+                try:
+                    cur_soft, cur_hard = resource.getrlimit(limit_name)
+                    if cur_hard != resource.RLIM_INFINITY:
+                        soft = min(soft, cur_hard)
+                        hard = min(hard, cur_hard)
+                    resource.setrlimit(limit_name, (soft, hard))
+                except Exception:
+                    pass
+
+        return _apply
+
     @classmethod
     def _run_subprocess_cases(
         cls,
@@ -290,6 +323,7 @@ class CodeSandboxTool:
         cases: List[Dict[str, Any]],
         timeout_seconds: int,
         extra_path: Optional[str] = None,
+        as_limit_mb: int = 1024,
     ) -> Tuple[List[Dict[str, Any]], float, str, str, Optional[str]]:
         base_path = os.environ.get("PATH", "")
         if extra_path:
@@ -309,6 +343,7 @@ class CodeSandboxTool:
         first_stdout = ""
         first_stderr = ""
         first_error: Optional[str] = None
+        limit_fn = cls._preexec_limits(timeout_seconds, as_limit_mb=as_limit_mb)
 
         for idx, tc in enumerate(cases, start=1):
             t0 = time.perf_counter()
@@ -328,6 +363,7 @@ class CodeSandboxTool:
                     timeout=timeout_seconds,
                     cwd=cwd,
                     env=safe_env,
+                    preexec_fn=limit_fn,
                     creationflags=cls._win_creation_flags(),
                 )
                 elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
@@ -474,6 +510,59 @@ class CodeSandboxTool:
         }
 
     @classmethod
+    def _call_worker_socket(cls, socket_path: str, payload: Dict[str, Any], timeout: float = 30.0) -> Optional[Dict[str, Any]]:
+        if not socket_path or not hasattr(socket, "AF_UNIX"):
+            return None
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+                sock.settimeout(timeout)
+                sock.connect(socket_path)
+                sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+                chunks: List[bytes] = []
+                while True:
+                    chunk = sock.recv(65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    if b"\n" in chunk:
+                        break
+            raw = b"".join(chunks).decode("utf-8", errors="replace").strip()
+            return json.loads(raw) if raw else None
+        except OSError:
+            return None
+
+    @classmethod
+    def get_capabilities(cls) -> Dict[str, Any]:
+        """Kiểm tra trạng thái thực tế của Sandbox worker và các trình biên dịch trên máy chủ."""
+        sock_path = os.environ.get("SANDBOX_RUNNER_SOCKET", "").strip()
+        if sock_path:
+            worker_res = cls._call_worker_socket(sock_path, {"action": "health"}, timeout=3.0)
+            if isinstance(worker_res, dict):
+                return worker_res
+            return {
+                "ready": False,
+                "isolated": False,
+                "mode": "unix-socket",
+                "compilers": {"python": False, "javascript": False, "cpp": False, "c": False, "java": False},
+                "reason": "Trình chạy mã cô lập phía máy chủ đang tạm ngừng.",
+            }
+
+        compilers = {
+            "python": bool(sys.executable),
+            "javascript": bool(shutil.which("node")),
+            "cpp": bool(shutil.which("g++")),
+            "c": bool(shutil.which("gcc") or shutil.which("g++")),
+            "java": bool(shutil.which("javac") and shutil.which("java")),
+        }
+        return {
+            "ready": bool(compilers["python"]),
+            "isolated": os.environ.get("SANDBOX_WORKER_ISOLATED") == "1",
+            "mode": "isolated-worker" if os.environ.get("SANDBOX_WORKER_ISOLATED") == "1" else "local-rlimit",
+            "compilers": compilers,
+            "reason": None if compilers["python"] else "Không tìm thấy Python runtime trên máy chủ.",
+        }
+
+    @classmethod
     def execute_code(
         cls,
         code: str,
@@ -481,10 +570,40 @@ class CodeSandboxTool:
         test_cases: Optional[List[Dict[str, Any]]] = None,
         timeout_seconds: int = 5,
         stdin: str = "",
+        _bypass_socket: bool = False,
     ) -> Dict[str, Any]:
-        """Thực thi mã nguồn đa ngôn ngữ (Python, JavaScript/Node, C/C++ nếu có compiler trên PATH)."""
+        """Thực thi mã nguồn đa ngôn ngữ (Python, JavaScript/Node, C/C++, Java)."""
         lang = (language or "python").strip().lower()
         timeout_seconds = max(1, min(int(timeout_seconds or 5), 15))
+        sock_path = os.environ.get("SANDBOX_RUNNER_SOCKET", "").strip()
+        if sock_path and not _bypass_socket:
+            worker_res = cls._call_worker_socket(
+                sock_path,
+                {
+                    "action": "execute",
+                    "code": code,
+                    "language": lang,
+                    "test_cases": test_cases,
+                    "timeout_seconds": timeout_seconds,
+                    "stdin": stdin,
+                },
+                timeout=float(timeout_seconds + 35),
+            )
+            if isinstance(worker_res, dict):
+                return worker_res
+            return {
+                "success": False,
+                "verdict": "UNAVAILABLE",
+                "worker_unavailable": True,
+                "language": lang,
+                "stdout": "",
+                "stderr": "Trình chạy mã cô lập phía máy chủ đang tạm ngừng.",
+                "error": "Không thể kết nối máy chủ Sandbox worker.",
+                "execution_time_ms": 0.0,
+                "passed_tests": 0,
+                "total_tests": len(test_cases or []) or 1,
+                "test_results": [],
+            }
 
         if lang in ("python", "py", "python3"):
             return cls.execute_python_code(
@@ -534,6 +653,7 @@ class CodeSandboxTool:
                     cwd=tmpdir,
                     cases=cases,
                     timeout_seconds=timeout_seconds,
+                    as_limit_mb=2048,
                 )
             passed_count = sum(1 for r in test_results if r["passed"])
             all_passed = passed_count == len(test_results)
@@ -717,6 +837,7 @@ class CodeSandboxTool:
                     cases=cases,
                     timeout_seconds=timeout_seconds,
                     extra_path=os.path.dirname(java_bin),
+                    as_limit_mb=2048,
                 )
             passed_count = sum(1 for r in test_results if r["passed"])
             all_passed = passed_count == len(test_results)

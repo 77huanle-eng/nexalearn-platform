@@ -80,7 +80,7 @@ export const translations = {
     nexaSpace: 'KHÔNG GIAN AI NEXALEARN',
     systemAdmin: 'QUẢN TRỊ HỆ THỐNG',
     learningWorkspace: 'Không Gian Học Tập',
-    quizCertificates: 'Thi & Chứng Chỉ PQC',
+    quizCertificates: 'Thi & Chứng chỉ',
     mockInterview: 'Phỏng Vấn AI Voice',
     thesisGenerator: 'Trợ Lý Khóa Luận AI',
 
@@ -254,7 +254,7 @@ export const translations = {
     nexaSpace: 'NEXALEARN AI SPACE',
     systemAdmin: 'SYSTEM ADMIN',
     learningWorkspace: 'Learning Workspace',
-    quizCertificates: 'Exams & PQC Certificates',
+    quizCertificates: 'Quizzes & Certificates',
     mockInterview: 'AI Voice Mock Interview',
     thesisGenerator: 'AI Thesis Assistant',
 
@@ -428,7 +428,7 @@ export const translations = {
     nexaSpace: 'NEXALEARN AI空間',
     systemAdmin: 'システム管理',
     learningWorkspace: '学習ワークスペース',
-    quizCertificates: 'PQC試験＆証明書',
+    quizCertificates: '試験＆修了証',
     mockInterview: 'AI音声模擬面接',
     thesisGenerator: 'AI論文アシスタント',
 

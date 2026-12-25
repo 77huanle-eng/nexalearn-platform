@@ -53,7 +53,7 @@ const CERTIFICATES_DATA = [
   { label: { vi: 'Chứng chỉ Khoa học máy tính', en: 'Computer Science Certificates', jp: 'コンピュータサイエンス認定証' }, query: 'Chứng chỉ Khoa học máy tính' },
   { label: { vi: 'Chứng chỉ Khoa học dữ liệu', en: 'Data Science Certificates', jp: 'データサイエンス認定証' }, query: 'Chứng chỉ Dữ liệu' },
   { label: { vi: 'Chứng chỉ CNTT & Cloud Computing', en: 'IT & Cloud Computing Certificates', jp: 'IT・クラウド認定証' }, query: 'Chứng chỉ Cloud' },
-  { label: { vi: 'Chứng chỉ Bảo mật Hậu lượng tử (PQC)', en: 'Post-Quantum Cryptography (PQC) Certificate', jp: '耐量子暗号 (PQC) 認定証' }, query: 'PQC Dilithium', path: '/quiz/1' },
+  { label: { vi: 'Chứng chỉ hoàn thành khóa học', en: 'Course completion certificate', jp: '修了証' }, query: 'PQC Dilithium', path: '/my-courses' },
 ];
 
 const DEGREES_DATA = [
@@ -75,7 +75,7 @@ const TRENDING_SKILLS_DATA = [
 ];
 
 const EXAM_PREP_DATA = [
-  { label: { vi: 'Luyện thi Chứng chỉ NIST PQC', en: 'NIST PQC Certification Prep', jp: 'NIST PQC 認定試験対策' }, path: '/quiz/1' },
+  { label: { vi: 'Luyện thi Chứng chỉ NexaLearn', en: 'Course assessments', jp: 'コースの確認テスト' }, path: '/my-courses' },
   { label: { vi: 'Luyện thi Google Cloud Professional', en: 'Google Cloud Professional Prep', jp: 'Google Cloud 認定試験対策' }, query: 'Google Cloud' },
   { label: { vi: 'Luyện thi AWS Solutions Architect', en: 'AWS Solutions Architect Prep', jp: 'AWS ソリューションアーキテクト対策' }, query: 'AWS' },
 ];
@@ -511,7 +511,7 @@ export default function NexaLearnMegaMenu() {
           <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
               <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-              <span className="line-clamp-1">Hơn 7,000+ Khóa học & Dự án có chứng chỉ xác thực chữ ký lượng tử NIST PQC</span>
+              <span className="line-clamp-1">Tìm khóa học và xem điều kiện hoàn thành trong giáo trình.</span>
             </div>
             <button
               type="button"

@@ -6,9 +6,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.plans import (
+    get_course_preview_lessons,
+    is_user_vip_active,
+    resolve_video_url_meta,
+)
 from app.core.realtime import event_hub, record_and_push_notification
 from app.core.security import get_current_user, get_optional_current_user
 from app.db.session import get_db
+from app.models.assessment import Quiz
 from app.models.audit_log import AuditLog
 from app.models.course import Course, CourseModule, Enrollment, Lesson
 from app.models.payment import Order, OrderStatus
@@ -56,6 +62,7 @@ def list_courses(
     sort: Optional[str] = "popular",
     skip: int = 0,
     limit: int = 50,
+    enrolled_only: bool = False,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
@@ -63,7 +70,12 @@ def list_courses(
     Lấy danh sách các khóa học đã xuất bản kèm số liệu ghi danh và tiến độ thực tế từ MySQL.
     """
     repo = CourseRepository(db)
-    courses = repo.list_published_courses(skip=skip, limit=limit)
+    if enrolled_only and current_user is None:
+        raise HTTPException(status_code=401, detail="Đăng nhập để xem khóa học đã ghi danh.")
+    courses = repo.list_published_courses(
+        skip=skip, limit=limit, search=search,
+        enrolled_user_id=current_user.id if enrolled_only else None,
+    )
 
     course_ids = [c.id for c in courses]
     enrollment_counts: Dict[int, int] = {}
@@ -113,6 +125,7 @@ def list_courses(
             user_enrolled_map = {int(e.course_id): e for e in user_enrollments}
 
     result = []
+    vip_active = is_user_vip_active(current_user)
     for c in courses:
         real_count = enrollment_counts.get(int(c.id), 0)
         metrics = _compute_course_metrics(c, real_count)
@@ -120,27 +133,19 @@ def list_courses(
         if category and category != "Tất Cả" and str(metrics["category"]).strip().lower() != category.strip().lower():
             continue
 
-        if search:
-            q = search.lower()
-            instructor_name = (c.instructor.full_name if c.instructor else "").lower()
-            cat_lower = str(metrics["category"] or "").lower()
-            if (
-                q not in c.title.lower()
-                and q not in (c.description or "").lower()
-                and q not in instructor_name
-                and q not in cat_lower
-            ):
-                continue
-
         enrolled_row = user_enrolled_map.get(int(c.id))
         is_enrolled = (
             enrolled_row is not None
             and getattr(enrolled_row, "status", "") in ("ACTIVE", "COMPLETED")
         )
-        progress_pct = 0.0
+        progress = {}
+        resume = None
         if is_enrolled and current_user is not None:
-            progress_pct = CourseService.calculate_course_progress(db, current_user.id, c.id).get(
-                "progress_percent", 0.0
+            progress = CourseService.calculate_course_progress(db, current_user.id, c.id)
+            completed = set(progress["completed_lesson_ids"])
+            resume = next(
+                (lesson for module in c.modules for lesson in module.lessons if lesson.id not in completed),
+                None,
             )
 
         total_mod = total_modules_map.get(int(c.id), len(c.modules) if hasattr(c, "modules") and c.modules else 0)
@@ -149,6 +154,10 @@ def list_courses(
             sum(len(m.lessons) for m in c.modules) if hasattr(c, "modules") and c.modules else 0,
         )
 
+        first_lesson = next(
+            (lesson for module in c.modules for lesson in module.lessons),
+            None,
+        )
         result.append({
             "id": c.id,
             "title": c.title,
@@ -177,7 +186,15 @@ def list_courses(
             "is_ai_course": bool(getattr(c, "is_ai_course", False)),
             "token_cost_per_query": getattr(c, "token_cost_per_query", 0) if getattr(c, "token_cost_per_query", None) is not None else 0,
             "is_enrolled": is_enrolled,
-            "progress": float(progress_pct) if is_enrolled else 0.0,
+            "vip_unlocked": vip_active,
+            "has_access": bool(is_enrolled or getattr(c, "is_free", False) or vip_active),
+            "progress": float(progress.get("progress_percent", 0.0)),
+            "completed_lessons": progress.get("completed_lessons", 0),
+            "first_lesson_id": first_lesson.id if first_lesson else None,
+            "next_lesson_id": resume.id if resume else None,
+            "next_lesson_title": resume.title if resume else None,
+            "learn_url": (f"/quiz/lesson/{resume.id}" if resume.lesson_type.value == "QUIZ"
+                          else f"/learn/{resume.id}") if resume else f"/courses/{c.id}",
         })
 
     if sort == "rating":
@@ -251,21 +268,7 @@ def get_course_detail(
             )
             .first()
         )
-        lesson_ids = [l.id for mod in course.modules for l in mod.lessons]
-        if lesson_ids:
-            done_rows = (
-                db.query(VideoProgress.lesson_id)
-                .filter(
-                    VideoProgress.user_id == current_user.id,
-                    VideoProgress.lesson_id.in_(lesson_ids),
-                    VideoProgress.is_completed == True,
-                )
-                .all()
-            )
-            completed_lesson_ids = {int(r[0]) for r in done_rows}
-
-        # Auto-enroll for free courses or if user has active progress
-        if enrollment is None and (getattr(course, "is_free", False) or len(completed_lesson_ids) > 0):
+        if enrollment is None and getattr(course, "is_free", False):
             enrollment = Enrollment(
                 user_id=current_user.id,
                 course_id=course.id,
@@ -279,12 +282,39 @@ def get_course_detail(
 
         is_enrolled = enrollment is not None
         course_progress = CourseService.calculate_course_progress(db, current_user.id, course.id)
+        completed_lesson_ids = set(course_progress["completed_lesson_ids"])
         if enrollment is not None and course_progress.get("progress_percent") is not None:
             if enrollment.progress_percent != float(course_progress["progress_percent"]):
                 enrollment.progress_percent = float(course_progress["progress_percent"])
                 if course_progress.get("is_completed"):
                     enrollment.status = "COMPLETED"
                 db.commit()
+
+    vip_active = is_user_vip_active(current_user)
+    preview_pairs = get_course_preview_lessons(course.id, db)
+    preview_lesson_ids = {int(l.id) for l, _ in preview_pairs}
+    preview_lessons = []
+    for p_lesson, p_video in preview_pairs:
+        v_meta = resolve_video_url_meta(p_video)
+        preview_lessons.append({
+            "id": p_lesson.id,
+            "lesson_id": p_lesson.id,
+            "title": p_lesson.title,
+            "lesson_type": p_lesson.lesson_type.value if hasattr(p_lesson.lesson_type, "value") else str(p_lesson.lesson_type),
+            "duration_seconds": p_lesson.duration_seconds or (p_video.duration_seconds if p_video else 0) or 0,
+            "duration": f"{max(1, (p_lesson.duration_seconds or 0) // 60)} phút" if p_lesson.duration_seconds else "5 phút",
+            "video_id": v_meta["video_id"],
+            "video_url": v_meta["video_url"],
+            "is_youtube": v_meta["is_youtube"],
+            "youtube_url": v_meta["youtube_url"],
+            "is_preview": True,
+        })
+
+    course_lesson_ids = [l.id for mod in course.modules for l in mod.lessons]
+    quiz_by_lesson: Dict[int, int] = {}
+    if course_lesson_ids:
+        for q_id, l_id in db.query(Quiz.id, Quiz.lesson_id).filter(Quiz.lesson_id.in_(course_lesson_ids)).all():
+            quiz_by_lesson.setdefault(int(l_id), int(q_id))
 
     syllabus = []
     for mod in course.modules:
@@ -294,14 +324,18 @@ def get_course_detail(
             l_done = int(l.id) in completed_lesson_ids
             if l_done:
                 mod_completed += 1
+            l_type_val = l.lesson_type.value if hasattr(l.lesson_type, "value") else str(l.lesson_type)
+            l_quiz_id = quiz_by_lesson.get(int(l.id))
             lessons_data.append({
                 "id": l.id,
                 "lesson_order": l.lesson_order,
                 "title": l.title,
-                "lesson_type": l.lesson_type.value if hasattr(l.lesson_type, "value") else str(l.lesson_type),
+                "lesson_type": l_type_val,
+                "quiz_id": l_quiz_id,
                 "duration_seconds": l.duration_seconds,
                 "duration": f"{max(1, l.duration_seconds // 60)}m" if l.duration_seconds else "0m",
                 "is_completed": l_done,
+                "is_preview": int(l.id) in preview_lesson_ids,
             })
 
         mod_total = len(lessons_data)
@@ -317,6 +351,16 @@ def get_course_detail(
             "progress": mod_progress,
             "lessons": lessons_data,
         })
+
+    first_uncompleted = next(
+        (l for mod in course.modules for l in mod.lessons if int(l.id) not in completed_lesson_ids),
+        None,
+    )
+    resume_url = (
+        f"/quiz/lesson/{first_uncompleted.id}"
+        if first_uncompleted and first_uncompleted.lesson_type.value == "QUIZ"
+        else f"/learn/{first_uncompleted.id}"
+    ) if first_uncompleted else f"/courses/{course.id}"
 
     return {
         "id": course.id,
@@ -347,6 +391,12 @@ def get_course_detail(
         "total_lessons": int(total_lessons),
         "modules": syllabus,
         "syllabus": syllabus,
+        "quizzes": [{"id": qid, "lesson_id": lid} for lid, qid in quiz_by_lesson.items()],
+        "next_lesson_id": first_uncompleted.id if first_uncompleted else None,
+        "learn_url": resume_url,
+        "preview_lessons": preview_lessons,
+        "vip_unlocked": vip_active,
+        "has_access": bool(is_enrolled or getattr(course, "is_free", False) or vip_active),
         "is_enrolled": is_enrolled,
         "progress": float(course_progress.get("progress_percent", 0.0)) if is_enrolled else 0.0,
         "is_completed": bool(course_progress.get("is_completed", False)) if is_enrolled else False,
@@ -405,6 +455,7 @@ def enroll_course(
     now_dt = datetime.utcnow()
 
     if not is_free and price > 0:
+        vip_active = is_user_vip_active(current_user)
         existing_paid = (
             db.query(Order)
             .filter(
@@ -415,7 +466,10 @@ def enroll_course(
             .first()
         )
 
-        if not existing_paid:
+        if vip_active and not existing_paid:
+            created_order_code = f"VIP-{getattr(current_user, 'vip_plan', None) or 'PASS'}"
+            debited_amount = 0
+        elif not existing_paid:
             locked_user = (
                 db.query(User)
                 .filter(User.id == current_user.id)

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { quizApi } from '../api/endpoints';
@@ -6,8 +6,6 @@ import { parseFastAPIError } from '../api/axiosClient';
 import { useAppStore } from '../store/useAppStore';
 import { useAgentStore } from '../store/useAgentStore';
 import { repairVietnameseText } from '../utils/utf8Fixer';
-import ProctoringLockoutModal from '../components/ProctoringLockoutModal';
-import { useRealFaceProctoring } from '../hooks/useRealFaceProctoring';
 import { useTranslation } from '../i18n/I18nContext';
 import {
   Camera,
@@ -26,14 +24,8 @@ import {
   Lock,
 } from 'lucide-react';
 
-// =========================================================================
-// CẤU HÌNH NGHIÊM NGẶT HỆ THỐNG GIÁM SÁT THI (STRICT PROCTORING CONFIG)
-// =========================================================================
-const MAX_PROCTOR_WARNINGS = 3; // Ngưỡng tối đa cảnh báo vi phạm
-const LOCKOUT_DURATION_SECONDS = 30; // Thời gian cấm thi tạm thời khi vi phạm 3 lần (30 giây)
-
 export default function QuizPage() {
-  const { id } = useParams();
+  const { id, lessonId } = useParams();
   const navigate = useNavigate();
   const { addToast } = useAppStore();
   const { t, currentLanguage = 'vi' } = useTranslation();
@@ -49,100 +41,47 @@ export default function QuizPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState(null);
   const [feedbackMap, setFeedbackMap] = useState({});
-  const [showLockoutModal, setShowLockoutModal] = useState(false);
+  const previewRef = useRef(null);
+  const cameraStream = useRef(null);
+  const cameraRequest = useRef(0);
+  const [cameraMessage, setCameraMessage] = useState('');
 
-  // Real-Time AI Face Proctoring Hook (Native FaceDetector + Canvas CV + Snapshot Vision)
-  const {
-    videoRef,
-    isCameraActive: cameraActive,
-    startCamera: startCameraStream,
-    stopCamera: stopCameraStream,
-    isFaceDetected,
-    hasMultipleFaces,
-    faceCount,
-    proctorWarnings,
-    isDisqualified: isBanned,
-    banTimeLeft,
-    absenceSeconds,
-    statusMessage: proctorStatusMessage,
-    violationLogs,
-    isVerifyingProctor,
-    verifyProctorConnection,
-    resetViolations,
-  } = useRealFaceProctoring({
-    quizId: Number(id) || 0,
-    isActive: isExamStarted && !submitted,
-    maxWarnings: MAX_PROCTOR_WARNINGS,
-    lockoutDurationSeconds: LOCKOUT_DURATION_SECONDS,
-    onViolation: (count, reason) => {
-      if (count < MAX_PROCTOR_WARNINGS) {
-        addToast({
-          type: 'warning',
-          title: `Cảnh báo vi phạm (${count}/${MAX_PROCTOR_WARNINGS})`,
-          message: reason,
-          duration: 4000,
-        });
-      }
-    },
-    onDisqualified: (notice) => {
-      setShowLockoutModal(true);
-      addToast({
-        type: 'error',
-        title: 'TRUẤT QUYỀN THI ĐẤU (DISQUALIFIED)',
-        message: `${notice} (Phòng thi tạm khóa ${LOCKOUT_DURATION_SECONDS} giây).`,
-        duration: 5000,
-      });
-    },
-    onLockoutEnd: () => {
-      setShowLockoutModal(false);
-      addToast({
-        type: 'success',
-        title: 'Đã mở khóa phòng thi!',
-        message: 'Thời gian cấm thi tạm thời đã kết thúc. Vui lòng tập trung nhìn màn hình để hoàn thành bài thi.',
-        duration: 4000,
-      });
-    },
-  });
-
-  const faceValid = isFaceDetected && !hasMultipleFaces;
-
-  // 1. Fetch & Sanitize Quiz Data from API (with Safe Fallback)
   useEffect(() => {
     fetchQuiz();
-  }, [id, currentLanguage]);
+    return stopCameraStream;
+  }, [id, lessonId, currentLanguage]);
 
-  // Handler: Bắt đầu làm bài thi
-  const handleStartExam = async () => {
-    const token = localStorage.getItem('access_token');
-    if (!token) {
-      addToast({
-        type: 'warning',
-        title: 'Yêu cầu đăng nhập',
-        message: 'Vui lòng đăng nhập để hệ thống ghi nhận kết quả bài thi và cấp Chứng Chỉ Số Kháng Lượng Tử.',
-        duration: 4000,
-      });
-      useAppStore.getState().openAuthModal?.('login');
+  function stopCameraStream() {
+    cameraRequest.current += 1;
+    cameraStream.current?.getTracks().forEach((track) => track.stop());
+    cameraStream.current = null;
+    if (previewRef.current) previewRef.current.srcObject = null;
+  }
+
+  const startPreview = async () => {
+    if (cameraStream.current) {
+      stopCameraStream();
+      setCameraMessage('Đã tắt camera.');
       return;
     }
-
-    setIsExamStarted(true);
-    const started = await startCameraStream();
-    if (!started) {
-      addToast({
-        type: 'warning',
-        title: 'Chưa cấp quyền Camera',
-        message: 'Vui lòng cho phép quyền truy cập webcam trên trình duyệt để kích hoạt tính năng giám sát AI Proctoring.',
-        duration: 4000,
-      });
-    } else {
-      addToast({
-        type: 'success',
-        title: 'Phòng thi đã bắt đầu! 🚀',
-        message: 'Hệ thống giám sát AI Proctoring đã bật camera. Thời gian làm bài bắt đầu tính giờ.',
-        duration: 4000,
-      });
+    const request = ++cameraRequest.current;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      if (request !== cameraRequest.current || !previewRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      cameraStream.current = stream;
+      previewRef.current.srcObject = stream;
+      setCameraMessage('Đang xem camera trên thiết bị này.');
+    } catch {
+      if (request === cameraRequest.current) {
+        setCameraMessage('Không mở được camera. Bạn vẫn có thể làm bài bình thường.');
+      }
     }
   };
+
+  const handleStartExam = () => setIsExamStarted(true);
 
   // Helper chuẩn hóa dữ liệu quiz
   const sanitizeQuizData = (data, fallbackId) => {
@@ -180,7 +119,6 @@ export default function QuizPage() {
 
   const fetchQuiz = async () => {
     stopCameraStream();
-    resetViolations();
     setIsExamStarted(false);
     setLoading(true);
     setQuizError(null);
@@ -189,44 +127,22 @@ export default function QuizPage() {
     setResult(null);
     setFeedbackMap({});
     setSelectedAnswers({});
-    setShowLockoutModal(false);
-
-    const targetId = id && id !== 'undefined' && id !== 'null' ? id : 1;
 
     try {
-      const data = await quizApi.getQuiz(targetId);
-      const cleanQuiz = sanitizeQuizData(data, targetId);
-      if (cleanQuiz) {
-        setQuiz(cleanQuiz);
-        setTimeLeft((cleanQuiz.time_limit_minutes || 20) * 60);
-      } else {
-        // Fallback sang đề thi tiêu chuẩn NIST PQC (Quiz ID 1)
-        const fallbackData = await quizApi.getQuiz(1);
-        const fallbackClean = sanitizeQuizData(fallbackData, 1);
-        if (fallbackClean) {
-          setQuiz(fallbackClean);
-          setTimeLeft((fallbackClean.time_limit_minutes || 20) * 60);
-        } else {
-          setQuizError('Bài kiểm tra này hiện chưa có câu hỏi trong cơ sở dữ liệu.');
-        }
+      const target = lessonId || id;
+      if (!/^\d+$/.test(target || '')) {
+        setQuizError('Chọn một bài kiểm tra từ khóa học của bạn.');
+        return;
       }
+      const data = lessonId ? await quizApi.getQuizByLesson(lessonId) : await quizApi.getQuiz(id);
+      const loaded = sanitizeQuizData(data, target);
+      if (!loaded) {
+        setQuizError('Bài kiểm tra chưa có câu hỏi.');
+        return;
+      }
+      setQuiz(loaded);
+      setTimeLeft((loaded.time_limit_minutes || 20) * 60);
     } catch (err) {
-      // Thử fallback sang Quiz ID 1 nếu lỗi xảy ra ở đề phụ
-      try {
-        if (String(targetId) !== '1') {
-          const fallbackData = await quizApi.getQuiz(1);
-          const fallbackClean = sanitizeQuizData(fallbackData, 1);
-          if (fallbackClean) {
-            setQuiz(fallbackClean);
-            setTimeLeft((fallbackClean.time_limit_minutes || 20) * 60);
-            setLoading(false);
-            return;
-          }
-        }
-      } catch {
-        // Tiếp tục xử lý lỗi nếu fallback cũng thất bại
-      }
-
       const msg = parseFastAPIError(err);
       setQuizError(msg);
       addToast({
@@ -242,7 +158,7 @@ export default function QuizPage() {
 
   // 2. Main Quiz Countdown Timer: Chỉ đếm ngược khi ĐÃ BẮT ĐẦU THI
   useEffect(() => {
-    if (!isExamStarted || submitted || timeLeft <= 0 || loading || isBanned) return;
+    if (!isExamStarted || submitted || timeLeft <= 0 || loading) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -255,7 +171,7 @@ export default function QuizPage() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isExamStarted, submitted, timeLeft, loading, isBanned]);
+  }, [isExamStarted, submitted, timeLeft, loading]);
 
   // Dọn dẹp luồng camera khi rời khỏi component (Unmount)
   useEffect(() => {
@@ -266,13 +182,13 @@ export default function QuizPage() {
 
   // 6. Chọn đáp án (Bị khóa khi isBanned)
   const handleSelectOption = (questionId, optionIndex) => {
-    if (!isExamStarted || submitted || isBanned) return;
+    if (!isExamStarted || submitted) return;
     setSelectedAnswers((prev) => ({ ...prev, [questionId]: optionIndex }));
   };
 
   // 7. Nộp bài & Chấm điểm tức thì (Bị khóa khi isBanned)
   const handleSubmitQuiz = async () => {
-    if (submitted || isSubmitting || isBanned) return;
+    if (submitted || isSubmitting) return;
     setIsSubmitting(true);
 
     // Tự động tắt Camera khi nộp bài: Dừng tất cả tracks để giải phóng phần cứng webcam
@@ -284,7 +200,7 @@ export default function QuizPage() {
         selected_option_index: parseInt(optIdx, 10),
       }));
 
-      const res = await quizApi.submitQuiz(id, { answers: answersList });
+      const res = await quizApi.submitQuiz(quiz.id, { answers: answersList });
 
       setResult(res);
       setSubmitted(true);
@@ -324,7 +240,7 @@ export default function QuizPage() {
         addToast({
           type: 'success',
           title: 'Xuất Sắc! Bạn Đã Vượt Qua Kỳ Thi',
-          message: `Điểm số của bạn: ${score}% - Đã mở khóa Chứng Chỉ Số Kháng Lượng Tử NIST PQC.`,
+          message: `Điểm số của bạn: ${score}% - Bạn có thể xem điều kiện cấp chứng chỉ của khóa học.`,
           duration: 4500,
         });
 
@@ -390,7 +306,7 @@ export default function QuizPage() {
       addToast({
         type: 'info',
         title: 'Đang chuẩn bị chứng chỉ',
-        message: 'Đang kết xuất chứng chỉ PDF bảo mật kháng lượng tử NIST PQC...',
+        message: 'Đang tải chứng chỉ PDF…',
         duration: 3000,
       });
       await quizApi.downloadCertificatePdf(certId);
@@ -472,49 +388,6 @@ export default function QuizPage() {
     <div className="space-y-6 pb-20 max-w-5xl mx-auto px-4 sm:px-6 relative">
 
       {/* =========================================================================
-          CƠ CHẾ CẤM THI TẠM THỜI: LOCAL PROCTORING LOCKOUT MODAL (KHÓA CỤC BỘ CONTAINER)
-          ========================================================================= */}
-      {isBanned && (
-        <ProctoringLockoutModal
-          isOpen={showLockoutModal}
-          onClose={() => setShowLockoutModal(false)}
-          onAcknowledge={() => setShowLockoutModal(false)}
-          banTimeLeft={banTimeLeft}
-          totalLockoutSeconds={LOCKOUT_DURATION_SECONDS}
-          proctorWarnings={proctorWarnings}
-          maxWarnings={MAX_PROCTOR_WARNINGS}
-          violationLogs={violationLogs}
-        />
-      )}
-
-      {/* Alert Banner khi thí sinh đã bấm dấu X / tạm ẩn modal nhưng vẫn đang trong thời gian phạt */}
-      {isBanned && !showLockoutModal && (
-        <div className="p-4 rounded-2xl bg-rose-500/10 border-2 border-rose-500 text-rose-700 dark:text-rose-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-pulse shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                Cảnh Báo Chống Gian Lận (AI Proctoring Lockout)
-              </div>
-              <p className="text-xs font-semibold mt-0.5">
-                Phòng thi đang bị khóa tạm thời ({String(Math.floor(banTimeLeft / 60)).padStart(2, '0')}:{String(banTimeLeft % 60).padStart(2, '0')}) do đạt ngưỡng 3/3 lần vi phạm quy chế thi.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowLockoutModal(true)}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-md shadow-rose-600/20 active:scale-95 transition cursor-pointer shrink-0"
-          >
-            Mở Lại Bảng Cảnh Báo
-          </button>
-        </div>
-      )}
-
-      {/* =========================================================================
           1. QUIZ HEADER & COUNTDOWN TIMER
           ========================================================================= */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -536,7 +409,7 @@ export default function QuizPage() {
             </span>
             <span>•</span>
             <span>
-              Chứng chỉ: <strong className="text-emerald-600 dark:text-emerald-400">NIST PQC Verified</strong>
+              Chứng chỉ: <strong className="text-emerald-600 dark:text-emerald-400">Chứng chỉ NexaLearn</strong>
             </span>
           </div>
         </div>
@@ -571,13 +444,13 @@ export default function QuizPage() {
 
               <div className="space-y-1.5 max-w-lg mx-auto">
                 <span className="text-xs font-black uppercase tracking-wider text-[#FF6A00]">
-                  Quy chế phòng thi AI Proctoring 2026
+                  Hướng dẫn làm bài
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
                   Sẵn Sàng Bắt Đầu Làm Bài Thi
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Khi bạn bấm <strong>"Bắt Đầu Làm Bài"</strong>, webcam sẽ được kích hoạt để AI nhận diện góc nhìn tập trung, đồng hồ thi bắt đầu tính giờ và các câu hỏi trắc nghiệm sẽ được mở khóa.
+                  Khi bạn bấm <strong>"Bắt đầu làm bài"</strong>, đồng hồ thi bắt đầu tính giờ và các câu hỏi trắc nghiệm sẽ được mở khóa. Bạn có thể xem thử camera tùy chọn ở khung bên cạnh (chỉ hiển thị trên thiết bị của bạn).
                 </p>
               </div>
 
@@ -586,24 +459,24 @@ export default function QuizPage() {
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-start gap-2.5">
                   <Camera className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">Bật Camera</span>
-                    <span className="text-[11px] text-slate-500">Duy trì khuôn mặt trong khung hình</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">Camera tùy chọn</span>
+                    <span className="text-[11px] text-slate-500">Không bắt buộc; từ chối quyền vẫn làm bài bình thường</span>
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-start gap-2.5">
                   <Lock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">Không chuyển tab</span>
-                    <span className="text-[11px] text-slate-500">Vi phạm 3 lần sẽ bị khóa thi tạm thời</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">Theo dõi thời gian</span>
+                    <span className="text-[11px] text-slate-500">Hệ thống tự nộp bài khi hết thời gian làm bài</span>
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-start gap-2.5">
                   <Award className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">NIST PQC</span>
-                    <span className="text-[11px] text-slate-500">Đạt &gt;= {currentQuiz.passing_score_percent || 80}% nhận chứng chỉ</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">Chứng chỉ</span>
+                    <span className="text-[11px] text-slate-500">Hoàn thành khóa học và đạt các bài kiểm tra để nhận chứng chỉ.</span>
                   </div>
                 </div>
               </div>
@@ -616,7 +489,7 @@ export default function QuizPage() {
                   className="px-8 py-3.5 rounded-2xl bg-[#FF6A00] hover:bg-[#EA580C] text-white font-black text-sm transition shadow-xl shadow-orange-500/30 active:scale-95 inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-white" />
-                  <span>Bắt Đầu Làm Bài & Kích Hoạt Camera</span>
+                  <span>Bắt đầu làm bài</span>
                 </button>
               </div>
             </div>
@@ -642,8 +515,6 @@ export default function QuizPage() {
                       ? isCorrect
                         ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/15'
                         : 'border-rose-300 dark:border-rose-800 bg-rose-50/15'
-                      : isBanned
-                        ? 'opacity-60 border-slate-200 pointer-events-none'
                         : 'border-slate-200 dark:border-slate-800'
                     }`}
                 >
@@ -697,7 +568,7 @@ export default function QuizPage() {
                           key={optIdx}
                           type="button"
                           onClick={() => handleSelectOption(q.id, optIdx)}
-                          disabled={submitted || isBanned}
+                          disabled={submitted}
                           className={`w-full p-3.5 rounded-xl text-left text-xs sm:text-sm font-medium transition flex items-center justify-between border cursor-pointer disabled:cursor-not-allowed ${optionStyle}`}
                         >
                           <span className="flex-1 pr-3 leading-snug">{optText}</span>
@@ -736,7 +607,7 @@ export default function QuizPage() {
               <button
                 type="button"
                 onClick={handleSubmitQuiz}
-                disabled={isSubmitting || isBanned}
+                disabled={isSubmitting}
                 className="w-full py-4 rounded-2xl bg-[#FF6A00] hover:bg-[#EA580C] text-white font-black text-sm sm:text-base shadow-lg shadow-orange-500/25 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
                 <span>{isSubmitting ? 'Đang chấm điểm bài thi...' : 'Nộp Bài & Kết Thúc'}</span>
@@ -744,7 +615,7 @@ export default function QuizPage() {
               </button>
             ) : null
           ) : (
-            /* Khối Kết Quả Tổng Kết & Cấp Chứng Chỉ PQC */
+            /* Khối Kết Quả Tổng Kết & Cấp Chứng chỉ */
             <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-5 shadow-sm">
               <div
                 className={`inline-flex p-4 rounded-full ${result?.is_passed
@@ -764,7 +635,7 @@ export default function QuizPage() {
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-2 leading-relaxed">
                   {result?.is_passed
-                    ? 'Chúc mừng! Bạn đã hoàn thành xuất sắc bài kiểm tra năng lực. Chữ ký số mật mã kháng lượng tử NIST ML-KEM đã được xác nhận an toàn trên sổ cái.'
+                    ? 'Bạn đã đạt bài kiểm tra này.'
                     : `Bạn cần đạt tối thiểu ${currentQuiz.passing_score_percent || 80}% để nhận chứng chỉ số. Hãy xem lại phần giải thích phía trên và thi lại.`}
                 </p>
               </div>
@@ -778,7 +649,7 @@ export default function QuizPage() {
                     </div>
                   ) : (
                     <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl text-xs text-amber-700 dark:text-amber-300 max-w-lg mx-auto border border-amber-200 dark:border-amber-800">
-                      Bài thi đã đạt! Hoàn thành toàn bộ bài giảng trong khóa học để hệ thống cấp chứng chỉ PQC chính thức.
+                      Bài thi đã đạt! Hoàn thành toàn bộ bài giảng trong khóa học để hệ thống cấp chứng chỉ hoàn thành khóa học.
                     </div>
                   )}
 
@@ -790,7 +661,7 @@ export default function QuizPage() {
                         className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition shadow-md cursor-pointer"
                       >
                         <FileDown className="w-4 h-4" />
-                        <span>Tải Chứng Chỉ PDF (NIST PQC Verified)</span>
+                        <span>Tải Chứng Chỉ PDF (Chứng chỉ NexaLearn)</span>
                       </button>
                     )}
                     <button
@@ -818,199 +689,15 @@ export default function QuizPage() {
           )}
         </div>
 
-        {/* CỘT PHẢI: KHUNG GIÁM SÁT AI PROCTORING CAMERA & BAN STATUS (1 COL) */}
-        <div className="space-y-5">
-          <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-2xs">
-
-            {/* Header Khung Giám Sát */}
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Camera className="w-4 h-4 text-[#FF6A00] dark:text-blue-400" />
-                <span>Giám Sát AI (Proctoring Camera)</span>
-              </h3>
-              {submitted ? (
-                <span className="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold">
-                  <span className="w-2 h-2 rounded-full bg-slate-500" />
-                  <span>Đã tắt camera</span>
-                </span>
-              ) : isExamStarted && cameraActive ? (
-                <span className="flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                  <span>Đang ghi hình</span>
-                </span>
-              ) : (
-                <span className="flex items-center gap-1.5 text-[10px] text-slate-400 font-bold">
-                  <span className="w-2 h-2 rounded-full bg-slate-400" />
-                  <span>Chờ bắt đầu thi</span>
-                </span>
-              )}
-            </div>
-
-            {/* Khung hình Live Video Viewport */}
-            <div className="relative aspect-video rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center border border-slate-800 shadow-inner">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className={`w-full h-full object-cover mirror ${!cameraActive ? 'hidden' : 'block'}`}
-              />
-
-              {!cameraActive && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-4 text-center">
-                  <div className="w-12 h-12 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center mb-2">
-                    <Camera className="w-6 h-6 text-slate-500" />
-                  </div>
-                  {submitted ? (
-                    <>
-                      <span className="text-xs font-bold text-emerald-400">
-                        Đã hoàn thành bài thi
-                      </span>
-                      <span className="text-[10px] text-slate-500 mt-0.5">
-                        Phần cứng webcam đã được tắt và giải phóng hoàn toàn
-                      </span>
-                    </>
-                  ) : !isExamStarted ? (
-                    <>
-                      <span className="text-xs font-bold text-slate-300">
-                        Camera đang ở chế độ chờ
-                      </span>
-                      <span className="text-[10px] text-slate-500 mt-0.5 max-w-[200px]">
-                        Webcam sẽ tự động kích hoạt khi bạn bấm "Bắt Đầu Làm Bài"
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-xs font-semibold text-slate-300">
-                        Đang kết nối luồng camera...
-                      </span>
-                      <span className="text-[10px] text-slate-500 mt-0.5">
-                        Vui lòng chấp thuận quyền truy cập camera
-                      </span>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* Khung Bounding Box Nhận Diện Khuôn Mặt */}
-              {cameraActive && (
-                <div
-                  className={`absolute inset-3 sm:inset-4 rounded-xl pointer-events-none transition-all duration-200 ${isBanned
-                      ? 'border-4 border-rose-600 bg-rose-950/30 animate-pulse ring-4 ring-rose-600/30'
-                      : !faceValid
-                        ? 'border-4 border-rose-500 bg-rose-950/40 animate-pulse ring-4 ring-rose-500/40 shadow-xl shadow-rose-500/50'
-                        : 'border-2 border-emerald-400/80 shadow-xs'
-                    }`}
-                >
-                  {/* Tag Trạng Thái Nhận Diện Trên Cùng */}
-                  <div
-                    className={`absolute top-2 left-2 text-[10px] font-mono px-2.5 py-1 rounded-lg backdrop-blur-md font-black flex items-center gap-1.5 shadow-md ${isBanned
-                        ? 'bg-rose-950 text-rose-200 border border-rose-700'
-                        : !faceValid
-                          ? 'bg-rose-600 text-white border-2 border-rose-400 animate-bounce'
-                          : 'bg-emerald-950/90 text-emerald-300 border border-emerald-700'
-                      }`}
-                  >
-                    {!faceValid && <AlertTriangle className="w-3.5 h-3.5 text-white animate-spin" />}
-                    {faceValid && !isBanned && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
-                    <span>
-                      {isBanned
-                        ? t('disqualified', 'TRUẤT QUYỀN THI ĐẤU')
-                        : hasMultipleFaces
-                          ? `Cảnh báo: Phát hiện ${faceCount} người!`
-                          : !isFaceDetected
-                            ? t('noFaceWarning', 'Cảnh báo: Không tìm thấy khuôn mặt!')
-                            : t('validFace', 'Khuôn mặt hợp lệ')}
-                    </span>
-                  </div>
-
-                  {/* Đếm Ngược Vi Phạm Tự Động Góc Phải Dưới */}
-                  {!isFaceDetected && !isBanned && (
-                    <div className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-black/85 text-amber-300 text-[10px] font-mono border border-amber-500/60 flex items-center gap-1.5 shadow-lg animate-pulse">
-                      <Clock className="w-3 h-3 text-amber-400 animate-spin" />
-                      <span>Vi phạm sau: {Math.max(1, 3 - absenceSeconds)}s ({proctorWarnings}/3)</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Chỉ Số Giám Sát (Metrics Grid) */}
-            <div className="grid grid-cols-2 gap-2.5 text-center text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700/80">
-                <span className="text-[10px] text-slate-400 block mb-0.5">Trạng thái</span>
-                <strong
-                  className={`font-bold ${isBanned
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : faceValid
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-amber-500'
-                    }`}
-                >
-                  {isBanned ? 'Đang bị khóa thi' : faceValid ? 'Bình thường' : 'Cảnh báo'}
-                </strong>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700/80">
-                <span className="text-[10px] text-slate-400 block mb-0.5">Vi phạm quy chế</span>
-                <strong
-                  className={`font-black ${proctorWarnings >= MAX_PROCTOR_WARNINGS
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : proctorWarnings > 0
-                        ? 'text-amber-500'
-                        : 'text-slate-900 dark:text-white'
-                    }`}
-                >
-                  {proctorWarnings} / {MAX_PROCTOR_WARNINGS} lần
-                </strong>
-              </div>
-            </div>
-
-            {/* Thanh tiến trình cảnh báo trước khi bị Ban */}
-            <div className="space-y-1">
-              <div className="flex justify-between text-[10px] text-slate-400">
-                <span>Ngưỡng cảnh báo cấm thi:</span>
-                <span>{proctorWarnings}/3 lần</span>
-              </div>
-              <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-300 ${proctorWarnings >= 3
-                      ? 'bg-rose-600 w-full'
-                      : proctorWarnings === 2
-                        ? 'bg-orange-500 w-2/3'
-                        : proctorWarnings === 1
-                          ? 'bg-amber-500 w-1/3'
-                          : 'bg-emerald-500 w-0'
-                    }`}
-                />
-              </div>
-            </div>
-
-            {/* Nút Kiểm Tra Kết Nối AI Proctor (Xác thực Snapshot Thực Tế) */}
-            <div className="pt-2 space-y-2">
-              <button
-                type="button"
-                onClick={handleCheckProctorConnection}
-                disabled={submitted || isBanned || isVerifyingProctor}
-                className="w-full py-2.5 px-3.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 active:scale-98 bg-blue-500/10 text-[#0056D2] dark:text-blue-300 hover:bg-blue-500/20 border border-blue-300 dark:border-blue-800"
-                title={proctorStatusMessage}
-              >
-                {isVerifyingProctor ? (
-                  <div className="w-3.5 h-3.5 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
-                ) : (
-                  <ShieldCheck className="w-4 h-4 text-[#0056D2] dark:text-blue-400" />
-                )}
-                <span>{isVerifyingProctor ? 'Đang xác thực AI Proctor...' : 'Kiểm tra kết nối AI Proctor'}</span>
-              </button>
-            </div>
-
-            {/* Chú Thích Bảo Vệ Chứng Nhận Số */}
-            <p className="text-[11px] text-slate-400 leading-relaxed pt-1">
-              Hệ thống giám sát bảo mật chống gian lận kiểm tra góc nhìn liên tục và phát hiện chuyển tab để bảo vệ giá trị chứng nhận số PQC.
-            </p>
-          </div>
-
-        </div>
+        <aside className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="font-semibold">Xem thử camera</h2>
+          <p className="mt-1 text-sm text-slate-500">Tính năng tùy chọn. Hình ảnh chỉ hiển thị trên thiết bị của bạn.</p>
+          <video ref={previewRef} className="mt-3 aspect-video w-full rounded-lg bg-slate-950" autoPlay muted playsInline />
+          <button type="button" onClick={startPreview} className="mt-3 rounded-lg border px-3 py-2 text-sm">
+            Bật hoặc tắt xem thử camera
+          </button>
+          {cameraMessage && <p className="mt-2 text-sm text-slate-500" role="status">{cameraMessage}</p>}
+        </aside>
 
       </div>
 

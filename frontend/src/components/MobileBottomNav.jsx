@@ -130,12 +130,12 @@ export default function MobileBottomNav() {
     },
     {
       label: 'Thi & Chứng chỉ',
-      desc: 'Chứng chỉ NIST PQC',
+      desc: 'Chứng chỉ NexaLearn',
       icon: Award,
       color: 'bg-gradient-to-br from-amber-500 to-yellow-500 text-white',
       onClick: () => {
         setHubOpen(false);
-        navigate('/quiz/1');
+        navigate('/my-courses');
       },
     },
     {

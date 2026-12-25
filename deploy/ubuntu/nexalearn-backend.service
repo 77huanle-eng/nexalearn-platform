@@ -1,0 +1,25 @@
+[Unit]
+Description=NexaLearn FastAPI
+After=network.target mysql.service
+Requires=mysql.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=nexalearn
+Group=nexalearn
+WorkingDirectory=/opt/nexalearn/backend
+ExecStart=/opt/nexalearn/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --env-file /opt/nexalearn/backend/.env --proxy-headers --forwarded-allow-ips=127.0.0.1 --no-access-log
+Restart=always
+RestartSec=5
+UMask=0027
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=SANDBOX_RUNNER_SOCKET=/run/nexalearn-sandbox/sandbox.sock
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/nexalearn/backend/storage
+
+[Install]
+WantedBy=multi-user.target

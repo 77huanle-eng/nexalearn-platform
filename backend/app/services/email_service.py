@@ -432,5 +432,5 @@ class EmailService:
                 logger.warning(f"[-] n8n fallback email failed: {e}")
 
         logger.info(f"[i] Email system processed natively in backend: To: {recipient} | Subject: {subject}")
-        return {"delivered": True, "channel": "backend_native", "recipient": recipient}
+        return {"delivered": False, "channel": "unavailable", "recipient": recipient}
 

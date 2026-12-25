@@ -8,7 +8,6 @@ import {
 } from '../api/endpoints';
 import { realtimeClient } from '../api/streamClient';
 import {
-  recordStudySession,
   calculateStreakAndWeeklyMetrics,
   syncStreakFromBackend,
   clearSyncedStreak,
@@ -16,6 +15,9 @@ import {
 
 // Single-Toast Timer Ref
 let activeToastTimer = null;
+let authInitialization = null;
+let authGeneration = 0;
+let enrollmentRequest = 0;
 
 function normalizeNotificationItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -100,7 +102,7 @@ export const useAppStore = create((set, get) => ({
   // 3. AUTHENTICATION & JWT STATE
   user: null,
   token: localStorage.getItem('access_token') || null,
-  isAuthenticated: !!localStorage.getItem('access_token'),
+  isAuthenticated: false,
   isAuthModalOpen: false,
   authModalMode: 'login',
   loginModalOpen: false,
@@ -116,6 +118,7 @@ export const useAppStore = create((set, get) => ({
   toggleAiCopilot: () => set((state) => ({ isAiCopilotOpen: !state.isAiCopilotOpen })),
 
   setAuth: (user, token, refreshToken) => {
+    authGeneration += 1;
     if (token) {
       localStorage.setItem('access_token', token);
       axiosClient.defaults.headers.common.Authorization = `Bearer ${token}`;
@@ -126,7 +129,9 @@ export const useAppStore = create((set, get) => ({
     const nextState = {
       user,
       token,
-      isAuthenticated: !!token,
+      isAuthenticated: Boolean(token && user),
+      isAuthInitialized: Boolean(user),
+      authInitializationError: false,
       isAuthModalOpen: false,
       loginModalOpen: false,
     };
@@ -173,94 +178,51 @@ export const useAppStore = create((set, get) => ({
 
   // Khởi tạo phiên làm việc thực tế từ Token
   isAuthInitialized: false,
-  initAuth: async () => {
-    const token = localStorage.getItem('access_token');
-    if (!token) {
-      set({
-        user: null,
-        token: null,
-        isAuthenticated: false,
-        isAuthInitialized: true,
-        enrolledCourses: [],
-        dailyTasks: [],
-        activeCourseId: null,
-        activeLessonId: null,
-        notifications: [],
-        unreadCount: 0,
-        walletTransactions: [],
-        walletBalance: 0,
-        aiTokens: 0,
-        activityStreak: 0,
-        activityStreakData: { current_streak: 0, total_active_days: 0, events: [] },
-        learningStreakDays: 0,
-      });
-      return null;
+  authInitializationError: false,
+  initAuth: () => {
+    if (authInitialization) return authInitialization;
+    if (!localStorage.getItem('access_token') && !localStorage.getItem('refresh_token')) {
+      set({ user: null, token: null, isAuthenticated: false, isAuthInitialized: true, authInitializationError: false });
+      return Promise.resolve(null);
     }
-    try {
-      axiosClient.defaults.headers.common.Authorization = `Bearer ${token}`;
-      const res = await axiosClient.get('/auth/me');
-      if (res.data) {
-        const currentToken = localStorage.getItem('access_token') || token;
-        const patch = {
-          user: res.data,
-          token: currentToken,
-          isAuthenticated: true,
-          isAuthInitialized: true,
-        };
-        if (res.data.wallet_balance !== undefined && res.data.wallet_balance !== null) {
-          patch.walletBalance = Number(res.data.wallet_balance);
-        }
-        if (res.data.ai_tokens !== undefined && res.data.ai_tokens !== null) {
-          patch.aiTokens = Number(res.data.ai_tokens);
-        }
-        if (res.data.learning_streak !== undefined && res.data.learning_streak !== null) {
-          patch.learningStreakDays = Number(res.data.learning_streak);
-        }
-        set(patch);
+
+    const generation = authGeneration;
+    if (!get().user) set({ isAuthInitialized: false, authInitializationError: false });
+    authInitialization = axiosClient.get('/auth/me').then(({ data }) => {
+      if (generation !== authGeneration) return null;
+      set({
+        user: data,
+        token: localStorage.getItem('access_token'),
+        isAuthenticated: Boolean(data),
+        isAuthInitialized: true,
+        authInitializationError: false,
+        walletBalance: Number(data?.wallet_balance ?? 0),
+        aiTokens: Number(data?.ai_tokens ?? 0),
+        learningStreakDays: Number(data?.learning_streak ?? 0),
+      });
+      if (data) {
         get().fetchEnrolledCourses?.();
         get().fetchNotifications?.();
         get().fetchWalletTransactions?.();
         get().fetchActivityStreak?.();
-        return res.data;
       }
-      set({
-        user: null,
-        token: null,
-        isAuthenticated: false,
-        isAuthInitialized: true,
-        enrolledCourses: [],
-        dailyTasks: [],
-        activeCourseId: null,
-        activeLessonId: null,
-      });
+      return data;
+    }).catch((error) => {
+      if (generation !== authGeneration) return null;
+      if ([401, 403].includes(error.response?.status)) {
+        get().logout(false);
+      } else {
+        set({ isAuthInitialized: true, authInitializationError: true });
+      }
       return null;
-    } catch {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
-      delete axiosClient.defaults.headers.common.Authorization;
-      set({
-        user: null,
-        token: null,
-        isAuthenticated: false,
-        isAuthInitialized: true,
-        enrolledCourses: [],
-        dailyTasks: [],
-        activeCourseId: null,
-        activeLessonId: null,
-        notifications: [],
-        unreadCount: 0,
-        walletTransactions: [],
-        walletBalance: 0,
-        aiTokens: 0,
-        activityStreak: 0,
-        activityStreakData: { current_streak: 0, total_active_days: 0, events: [] },
-        learningStreakDays: 0,
-      });
-      return null;
-    }
+    }).finally(() => {
+      authInitialization = null;
+    });
+    return authInitialization;
   },
 
-  logout: () => {
+  logout: (showToast = true) => {
+    authGeneration += 1;
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('nexalearn_learning_activity_log_v2');
@@ -271,13 +233,21 @@ export const useAppStore = create((set, get) => ({
       user: null,
       token: null,
       isAuthenticated: false,
+      isAuthInitialized: true,
+      authInitializationError: false,
       enrolledCourses: [],
+      enrollmentStatus: 'idle',
       notifications: [],
       unreadCount: 0,
       walletTransactions: [],
       realtimeConnected: false,
       realtimeTransport: 'disconnected',
-      activityStreak: { current_streak: 0, total_active_days: 0, events: [] },
+      activityStreak: 0,
+      activityStreakData: { current_streak: 0, total_active_days: 0, events: [] },
+      learningStreakDays: 0,
+      daysStudiedThisWeek: 0,
+      weekStudyHours: 0,
+      weekLessonsCount: 0,
       walletBalance: 0,
       aiTokens: 0,
       activeCourseId: null,
@@ -287,7 +257,7 @@ export const useAppStore = create((set, get) => ({
     try {
       window.__agentStore?.setState?.({ enrolledCourses: [] });
     } catch {}
-    get().addToast({
+    if (showToast) get().addToast({
       type: 'info',
       title: 'Đã đăng xuất',
       message: 'Bạn đã đăng xuất khỏi phiên làm việc an toàn.',
@@ -441,20 +411,31 @@ export const useAppStore = create((set, get) => ({
 
   // 6. ENROLLED COURSES REPOSITORY (Đồng bộ trực tiếp từ Backend Database)
   enrolledCourses: [],
+  enrollmentStatus: 'idle',
   fetchEnrolledCourses: async () => {
     if (!localStorage.getItem('access_token')) {
       set({ enrolledCourses: [], dailyTasks: [], activeCourseId: null, activeLessonId: null });
       return [];
     }
+    const generation = authGeneration;
+    const request = ++enrollmentRequest;
+    set({ enrollmentStatus: 'loading' });
     try {
-      const res = await coursesApi.getCourses({ limit: 100 });
-      const list = Array.isArray(res) ? res : res?.data || [];
+      const list = [];
+      let page;
+      do {
+        const res = await coursesApi.getCourses({ enrolled_only: true, skip: list.length, limit: 100 });
+        if (generation !== authGeneration || request !== enrollmentRequest) return [];
+        page = Array.isArray(res) ? res : res?.data;
+        if (!Array.isArray(page)) throw new Error('Phản hồi ghi danh không hợp lệ');
+        list.push(...page);
+      } while (page.length === 100);
       const enrolled = list.filter((c) => Boolean(c?.is_enrolled));
       const mapped = enrolled.map((c) => {
-        const firstLessonId = c.first_lesson_id || c.modules?.[0]?.lessons?.[0]?.id || null;
-        const total = Number(c.total_lessons || c.totalLessons || c.modules?.flatMap((m) => m?.lessons || [])?.length || 1);
+        const firstLessonId = c.next_lesson_id ?? null;
+        const total = Number(c.total_lessons ?? c.totalLessons ?? c.modules?.flatMap((m) => m?.lessons || []).length ?? 0);
         const prog = Number(c.progress || 0);
-        const completed = Number(c.completed_lessons || c.completedLessons || Math.round((prog / 100) * total));
+        const completed = Number(c.completed_lessons ?? 0);
         return {
           ...c,
           isRegistered: true,
@@ -465,17 +446,15 @@ export const useAppStore = create((set, get) => ({
           completedLessons: completed,
           status: prog >= 100 ? 'completed' : 'in_progress',
           progress: prog,
-          nextLesson: {
+          nextLesson: firstLessonId ? {
             id: firstLessonId,
             title: c.next_lesson_title || 'Bài học tiếp theo',
-            type: 'video',
-            duration: '15 phút',
-            route: firstLessonId ? `/learn/${firstLessonId}` : `/courses/${c.id}`,
-          },
+            route: c.learn_url,
+          } : null,
         };
       });
 
-      const primary = mapped[0] || null;
+      const primary = mapped.find((course) => course.nextLesson) || null;
       const firstLessonId = primary?.nextLesson?.id || null;
       const derivedTasks = primary
         ? [
@@ -486,8 +465,7 @@ export const useAppStore = create((set, get) => ({
               courseTitle: primary.title,
               courseId: primary.id,
               lessonId: firstLessonId,
-              durationText: '15 phút',
-              route: firstLessonId ? `/learn/${firstLessonId}` : `/courses/${primary.id}`,
+              route: primary.nextLesson.route,
               completed: false,
               completedAt: null,
             },
@@ -496,12 +474,15 @@ export const useAppStore = create((set, get) => ({
 
       set({
         enrolledCourses: mapped,
+        enrollmentStatus: 'loaded',
         activeCourseId: primary?.id || null,
         activeLessonId: firstLessonId || null,
         dailyTasks: derivedTasks,
       });
       return mapped;
     } catch {
+      if (generation !== authGeneration || request !== enrollmentRequest) return [];
+      set({ enrollmentStatus: 'error' });
       const fallbackList = get().enrolledCourses || [];
       if (fallbackList.length === 0) {
         set({ dailyTasks: [], activeCourseId: null, activeLessonId: null });
@@ -663,70 +644,8 @@ export const useAppStore = create((set, get) => ({
   },
 
   // Action: Tự động ghi nhận hoàn thành khi học viên học thật trong Player / Quiz
-  completeDailyTask: (taskTypeOrId) => {
-    const tasks = get().dailyTasks;
-    const task = tasks.find((t) => t.id === taskTypeOrId || t.type === taskTypeOrId);
-    if (!task || task.completed) return;
-
-    const updatedTasks = tasks.map((t) =>
-      t.id === task.id ? { ...t, completed: true, completedAt: new Date().toISOString() } : t
-    );
-
-    const completedCount = updatedTasks.filter((t) => t.completed).length;
-    const allDone = completedCount === updatedTasks.length;
-
-    recordStudySession({
-      type: task.type,
-      title: task.title,
-      courseId: task.courseId,
-      lessonId: task.lessonId,
-      minutes: 15,
-    });
-
-    const metrics = calculateStreakAndWeeklyMetrics(get().currentLanguage || 'vi');
-
-    set({
-      dailyTasks: updatedTasks,
-      daysStudiedThisWeek: metrics.daysStudiedThisWeek,
-      learningStreakDays: metrics.streakDays,
-      weekStudyHours: metrics.weekStudyHours,
-      weekLessonsCount: metrics.weekLessonsCount,
-    });
-
-    get().addToast({
-      type: 'success',
-      title: allDone ? '🎉 Hoàn tất 100% mục tiêu ngày hôm nay!' : '🎯 Đã ghi nhận tiến độ học tập!',
-      message: allDone
-        ? 'Xuất sắc! Bạn đã hoàn thành trọn vẹn mục tiêu hôm nay. Chuỗi học tập tiếp tục được duy trì!'
-        : `Hệ thống vừa tự động xác thực: "${task.title}". Tiến độ hôm nay: ${completedCount}/${updatedTasks.length}.`,
-      duration: 3500,
-    });
-  },
-
-  recordStudyActivity: (details = {}) => {
-    recordStudySession({
-      type: details.type || 'video',
-      title: details.title || 'Bài học trực tuyến',
-      minutes: details.minutes || 15,
-      courseId: details.courseId ?? null,
-      lessonId: details.lessonId ?? null,
-    });
-
-    const metrics = calculateStreakAndWeeklyMetrics(get().currentLanguage || 'vi');
-    set({
-      daysStudiedThisWeek: metrics.daysStudiedThisWeek,
-      learningStreakDays: metrics.streakDays,
-      weekStudyHours: metrics.weekStudyHours,
-      weekLessonsCount: metrics.weekLessonsCount,
-    });
-
-    get().addToast({
-      type: 'success',
-      title: '🔥 Đã duy trì chuỗi học tập!',
-      message: `Ghi nhận 15 phút học hôm nay. Chuỗi hiện tại: ${metrics.streakDays} ngày liên tiếp!`,
-      duration: 3500,
-    });
-  },
+  completeDailyTask: () => Promise.all([get().fetchEnrolledCourses(), get().fetchActivityStreak()]),
+  recordStudyActivity: () => get().fetchActivityStreak(),
 
   attemptManualToggleGoal: () => {
     get().addToast({
@@ -870,10 +789,13 @@ export const useAppStore = create((set, get) => ({
       const nextTokens =
         res?.ai_tokens !== undefined ? Number(res.ai_tokens) : undefined;
 
-      if (nextBalance !== undefined || nextTokens !== undefined) {
+      if (nextBalance !== undefined || nextTokens !== undefined || res?.is_vip !== undefined) {
         get().updateUser({
           ...(nextBalance !== undefined ? { wallet_balance: nextBalance } : {}),
           ...(nextTokens !== undefined ? { ai_tokens: nextTokens } : {}),
+          ...(res?.is_vip !== undefined ? { is_vip: Boolean(res.is_vip) } : {}),
+          ...(res?.vip_plan !== undefined ? { vip_plan: res.vip_plan } : {}),
+          ...(res?.vip_expires_at !== undefined ? { vip_expires_at: res.vip_expires_at } : {}),
         });
       }
 
@@ -929,10 +851,13 @@ export const useAppStore = create((set, get) => ({
             ? Number(res.tokens_after)
             : undefined;
 
-      if (nextBalance !== undefined || nextTokens !== undefined) {
+      if (nextBalance !== undefined || nextTokens !== undefined || res?.is_vip !== undefined) {
         get().updateUser({
           ...(nextBalance !== undefined ? { wallet_balance: nextBalance } : {}),
           ...(nextTokens !== undefined ? { ai_tokens: nextTokens } : {}),
+          ...(res?.is_vip !== undefined ? { is_vip: Boolean(res.is_vip) } : {}),
+          ...(res?.vip_plan !== undefined ? { vip_plan: res.vip_plan } : {}),
+          ...(res?.vip_expires_at !== undefined ? { vip_expires_at: res.vip_expires_at } : {}),
         });
       }
 
@@ -1085,3 +1010,9 @@ export const useAppStore = create((set, get) => ({
 if (typeof window !== 'undefined') {
   window.__appStore = useAppStore;
 }
+
+window.addEventListener('nexalearn-session-expired', () => useAppStore.getState().logout(false));
+
+window.addEventListener('nexalearn-session-refreshed', ({ detail }) => {
+  if (useAppStore.getState().isAuthenticated) useAppStore.setState({ token: detail });
+});

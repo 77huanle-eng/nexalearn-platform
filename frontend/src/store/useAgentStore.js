@@ -6,6 +6,7 @@
  */
 
 import { create } from 'zustand';
+import { parseFastAPIError } from '../api/axiosClient';
 import { coursesApi, quantumRoomsApi, sandboxApi } from '../api/endpoints';
 import { createRoomWebSocket, realtimeClient } from '../api/streamClient';
 import {
@@ -82,6 +83,7 @@ function normalizeLeaderboardRow(item, idx) {
 export const useAgentStore = create((set, get) => ({
   // 1. DYNAMIC CATALOG & COURSES STREAM
   courses: [],
+  coursesError: null,
   enrolledCourses: [],
   isLoadingCourses: false,
   agentStatusText: '',
@@ -350,7 +352,7 @@ export const useAgentStore = create((set, get) => ({
     const cat = params.category !== undefined ? params.category : activeCategory;
     const lang = params.language || currentLanguage;
 
-    set({ isLoadingCourses: true, agentStatusText: 'AutonomousCurriculumAgent đang đồng bộ dữ liệu...' });
+    set({ isLoadingCourses: true, coursesError: null, agentStatusText: 'AutonomousCurriculumAgent đang đồng bộ dữ liệu...' });
     try {
       const result = await AutonomousCurriculumAgent.fetchDynamicCatalog({
         search: query,
@@ -360,12 +362,17 @@ export const useAgentStore = create((set, get) => ({
       if (thisSeq !== latestFetchCoursesSeq) {
         return result;
       }
-      set({ courses: result, isLoadingCourses: false, agentStatusText: '' });
+      set({ courses: result, coursesError: null, isLoadingCourses: false, agentStatusText: '' });
       return result;
     } catch (err) {
       if (thisSeq === latestFetchCoursesSeq) {
         console.error('[AgentStore] fetchCourses error:', err);
-        set({ isLoadingCourses: false, agentStatusText: '' });
+        set({
+          courses: [],
+          coursesError: parseFastAPIError(err),
+          isLoadingCourses: false,
+          agentStatusText: '',
+        });
       }
       return [];
     }

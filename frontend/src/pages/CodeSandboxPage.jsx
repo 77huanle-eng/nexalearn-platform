@@ -82,8 +82,8 @@ Quỹ đầu tư của nền tảng hiện có tổng ngân sách tối đa là 
 N dòng tiếp theo, mỗi dòng chứa hai số nguyên C[i] và P[i] (1 ≤ C[i] ≤ M, 1 ≤ P[i] ≤ 10^5) là số vốn yêu cầu và lợi nhuận của dự án thứ i.`,
     outputFormat: `In ra một số nguyên duy nhất là tổng lợi nhuận lớn nhất có thể đạt được.`,
     sampleInput: `4 50\n20 60\n10 30\n30 120\n15 40`,
-    sampleOutput: `190`,
-    explanation: `Chọn dự án 2 (vốn 10, lợi nhuận 30), dự án 3 (vốn 30, lợi nhuận 120) và dự án phù hợp, tổng vốn 50 triệu và đạt lợi nhuận cực đại 190 triệu.`,
+    sampleOutput: `180`,
+    explanation: `Chọn dự án 1 (vốn 20, lợi nhuận 60) và dự án 3 (vốn 30, lợi nhuận 120) để đạt tổng vốn 50 <= 50 và lợi nhuận cực đại 180.`,
     solutions: {
       cpp: `#include <iostream>
 #include <vector>
@@ -539,6 +539,7 @@ export default function CodeSandboxPage() {
   const [verdictFilter, setVerdictFilter] = useState('ALL');
   const [langFilter, setLangFilter] = useState('ALL');
   const [submissionsList, setSubmissionsList] = useState([]);
+  const [sandboxHealth, setSandboxHealth] = useState({ checked: false, ready: false, mode: '', reason: '' });
 
   // Modals for Top Sub-Menu
   const [isContributeModalOpen, setIsContributeModalOpen] = useState(false);
@@ -664,10 +665,11 @@ export default function CodeSandboxPage() {
   };
 
   const refreshSandboxHub = async () => {
-    const [subsRes, groupsRes, contestsRes] = await Promise.allSettled([
+    const [subsRes, groupsRes, contestsRes, healthRes] = await Promise.allSettled([
       sandboxApi.getSubmissions({ limit: 50 }),
       sandboxApi.getStudyGroups(),
       sandboxApi.getContests(),
+      sandboxApi.getHealth(),
       useAgentStore.getState().fetchLeaderboard(),
     ]);
     if (subsRes.status === 'fulfilled' && Array.isArray(subsRes.value)) {
@@ -678,6 +680,21 @@ export default function CodeSandboxPage() {
     }
     if (contestsRes.status === 'fulfilled' && Array.isArray(contestsRes.value)) {
       setContestsList(contestsRes.value.map(mapContestFromApi));
+    }
+    if (healthRes.status === 'fulfilled' && healthRes.value) {
+      setSandboxHealth({
+        checked: true,
+        ready: Boolean(healthRes.value.ready),
+        mode: healthRes.value.mode || '',
+        reason: healthRes.value.reason || '',
+      });
+    } else {
+      setSandboxHealth({
+        checked: true,
+        ready: false,
+        mode: 'unavailable',
+        reason: 'Không thể kết nối máy chủ Sandbox.',
+      });
     }
   };
 
@@ -3517,17 +3534,33 @@ export default function CodeSandboxPage() {
               {/* Bottom Action Bar */}
               <div className="p-3 bg-[#0B0F17] border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
                 <div className="flex items-center gap-2 text-xs text-slate-400 font-mono min-w-0">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${running ? 'bg-amber-400 animate-ping' : 'bg-emerald-400 animate-pulse'}`} />
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      running
+                        ? 'bg-amber-400 animate-ping'
+                        : !sandboxHealth.checked
+                          ? 'bg-slate-400 animate-pulse'
+                          : sandboxHealth.ready
+                            ? 'bg-emerald-400 animate-pulse'
+                            : 'bg-rose-500'
+                    }`}
+                  />
                   {running ? (
                     <span className="text-amber-400 font-sans font-bold flex items-center gap-1.5 animate-pulse truncate">
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">AI & Sandbox VM đang kiểm tra mã nguồn...</span>
                     </span>
-                  ) : (
+                  ) : !sandboxHealth.checked ? (
+                    <span className="truncate">Đang kiểm tra trạng thái Sandbox...</span>
+                  ) : sandboxHealth.ready ? (
                     <>
-                      <span className="hidden sm:inline">Sandbox Micro-VM 2026: Ready</span>
-                      <span className="sm:hidden">Sandbox VM: Ready</span>
+                      <span className="hidden sm:inline">Sandbox VM ({sandboxHealth.mode || 'rlimit'}): Ready</span>
+                      <span className="sm:hidden">Sandbox: Ready</span>
                     </>
+                  ) : (
+                    <span className="text-rose-400 truncate" title={sandboxHealth.reason}>
+                      Sandbox: Tạm ngừng ({sandboxHealth.reason || 'Unavailable'})
+                    </span>
                   )}
                 </div>
 
