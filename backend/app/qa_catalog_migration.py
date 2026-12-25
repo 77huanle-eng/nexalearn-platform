@@ -18,6 +18,7 @@ from app.models import (
     QuizSubmission,
     VideoAsset,
     VideoProgress,
+    VideoSubtitle,
 )
 from app.models.course import LessonType
 from app.models.platform_sync import LearningActivityEvent
@@ -129,10 +130,55 @@ def _seed_quiz_questions(db, *, slug: str, label: str, questions: tuple, apply: 
             db.flush()
 
 
+MYSQL_SUBTITLE_FILES = (
+    ("HYD8KjPB9F8", "en", "./app/data/subtitles/mysql_HYD8KjPB9F8.en.vtt"),
+    ("HYD8KjPB9F8", "vi", "./app/data/subtitles/mysql_HYD8KjPB9F8.vi.vtt"),
+    ("zgYqUP_PhQo", "en", "./app/data/subtitles/mysql_zgYqUP_PhQo.en.vtt"),
+    ("zgYqUP_PhQo", "vi", "./app/data/subtitles/mysql_zgYqUP_PhQo.vi.vtt"),
+)
+
+
+def _seed_mysql_subtitles(db, *, apply: bool, changes: list[str]) -> None:
+    from pathlib import Path
+    import re
+    base_dir = Path(__file__).resolve().parent.parent
+    assets = db.scalars(select(VideoAsset).where(
+        VideoAsset.file_path.contains("HYD8KjPB9F8") | VideoAsset.file_path.contains("zgYqUP_PhQo")
+    )).all()
+    for asset in assets:
+        for vid_code, lang, rel_vtt in MYSQL_SUBTITLE_FILES:
+            if vid_code not in (asset.file_path or ""):
+                continue
+            full_path = base_dir / rel_vtt.lstrip("./")
+            if not full_path.is_file():
+                continue
+            existing = db.scalar(select(VideoSubtitle).where(
+                VideoSubtitle.video_asset_id == asset.id, VideoSubtitle.language_code == lang,
+            ))
+            if existing is not None:
+                continue
+            changes.append(f"Video #{asset.id}: bổ sung phụ đề chuẩn WebVTT ({lang}).")
+            if apply:
+                raw_vtt = full_path.read_text(encoding="utf-8")
+                plain_lines = [
+                    ln.strip() for ln in raw_vtt.splitlines()
+                    if ln.strip() and ln.strip() != "WEBVTT" and "-->" not in ln and not re.match(r"^\d+$", ln.strip())
+                ]
+                db.add(VideoSubtitle(
+                    video_asset_id=asset.id,
+                    language_code=lang,
+                    vtt_file_path=rel_vtt,
+                    full_transcript=" ".join(plain_lines),
+                ))
+    if apply:
+        db.flush()
+
+
 def migrate(db, *, apply: bool) -> list[str]:
     changes = []
     _seed_quiz_questions(db, slug="youtube-mysql-truy-van", label="MySQL", questions=MYSQL_QUESTIONS, apply=apply, changes=changes)
     _seed_quiz_questions(db, slug="youtube-python-thuc-hanh", label="Python", questions=PYTHON_QUESTIONS, apply=apply, changes=changes)
+    _seed_mysql_subtitles(db, apply=apply, changes=changes)
     courses = db.scalars(select(Course).where(
         func.lower(Course.title).contains("excel") | (
             func.lower(Course.title).contains("react") & func.lower(Course.title).contains("fastapi")

@@ -1,0 +1,268 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.110
+hello everybody in this lesson we're going to be taking a look at group by and order by in MySQL now when you use
+
+00:00:06.120 --> 00:00:12.830
+the group by clause in my SQL it's going to group together rows that have the same values in the specified column or
+
+00:00:12.840 --> 00:00:18.470
+columns that you're actually grouping on once you group those rows together you can run something called an aggregate
+
+00:00:18.480 --> 00:00:26.290
+function on those rows let's see how this actually works let's go ahead and copy this right here we'll bring that down
+
+00:00:26.300 --> 00:00:33.229
+and let me go back up one let's go ahead and write gender right here now we want
+
+00:00:33.239 --> 00:00:39.410
+to group on this gender column and we're going to say Group by
+
+00:00:39.420 --> 00:00:47.569
+gender let's go ahead and run this we'll see what we get and so we have male and female now we
+
+00:00:47.579 --> 00:00:55.250
+could get the exact same output by saying select distinct gender from this table what is Group by doing that the
+
+00:00:55.260 --> 00:01:02.450
+gender actually isn't doing well it's actually rolling up all of these values into these rows so later when we run
+
+00:01:02.460 --> 00:01:10.429
+aggregate functions like average min max we'll do it based off of these rows and all those rows are rolled up into these
+
+00:01:10.439 --> 00:01:16.670
+two rows and we'll see that in a little bit now what if I was to come up here and in this demographics we have a first
+
+00:01:16.680 --> 00:01:24.890
+underscore name what would happen if I'm selecting the first name but I'm grouping by the gender let's go ahead and run this
+
+00:01:24.900 --> 00:01:32.230
+if we come right down here let me pull this up you can see that the select list is not in group by clause and contains
+
+00:01:32.240 --> 00:01:38.990
+non-aggregated columns what this means is that when you are selecting a column if it's not an aggregated column like
+
+00:01:39.000 --> 00:01:45.170
+say average of something if we're not using the aggregate functions in the select statement it has to be in the
+
+00:01:45.180 --> 00:01:51.889
+group by these have to match so this gender has to match this group by if we're not performing an aggregate
+
+00:01:51.899 --> 00:02:00.590
+function on it let's go ahead and run this and now it works properly now let's go back up let's run this query because I want to select
+
+00:02:00.600 --> 00:02:08.809
+everything again well let's say we wanted to take a look at the average ages or gender so we're going to do is we're selecting gender
+
+00:02:08.819 --> 00:02:16.070
+we're also grouping by gender but what we're going to do is add a comma and we'll say the average that's AVG that
+
+00:02:16.080 --> 00:02:22.850
+stands for average and then we're going to put in here age so now this right here is an aggregate function this does
+
+00:02:22.860 --> 00:02:29.210
+not need to go in the group by we're just grouping on the gender and then we're performing this aggregate function
+
+00:02:29.220 --> 00:02:36.110
+or kind of a calculation based off of those grouped rows for gender so let's go ahead and run this and take a look at
+
+00:02:36.120 --> 00:02:44.150
+the output so what this is telling me is that for the males all of the male rows that were grouped the average age is 41
+
+00:02:44.160 --> 00:02:51.650
+Point let's say three and for female the average age is 38.5 so super quickly you
+
+00:02:51.660 --> 00:02:58.070
+can tell that the average age of females is lower than the average age of males now we'll take a look at aggregate
+
+00:02:58.080 --> 00:03:06.949
+functions more in just a little bit let's actually go to a different table let's come right down here we're going to go to the salary table
+
+00:03:06.959 --> 00:03:14.809
+and just select everything for now let's go ahead and run this now what we're going to actually be
+
+00:03:14.819 --> 00:03:22.430
+grouping on is this occupation right here now there's a lot of unique values it's not as distinct as the gender which
+
+00:03:22.440 --> 00:03:28.190
+only had two values you'll notice we do have a few that are the same we have ones like office manager so when we come
+
+00:03:28.200 --> 00:03:36.710
+up here we're going to say occupation and of course we need to group by the occupation as well now let's run this
+
+00:03:36.720 --> 00:03:45.350
+you'll notice that office manager only has one row let's say we also want a group on the salary let's say salary now
+
+00:03:45.360 --> 00:03:51.830
+we can group on multiple so we're going to say salary like this so we're grouping on
+
+00:03:51.840 --> 00:03:58.610
+the occupation as well as the salary now let's run this you'll notice that we have two rows for
+
+00:03:58.620 --> 00:04:05.509
+office manager now this is because this salary and this salary for those two employees are different we have fifty
+
+00:04:05.519 --> 00:04:11.869
+thousand and sixty thousand for this I just wanted to demonstrate that if these had both been 50 000 there would only be
+
+00:04:11.879 --> 00:04:18.170
+one row office manager fifty thousand but because this is a unique value different than fifty thousand they have
+
+00:04:18.180 --> 00:04:24.530
+their own individual rows which we would then perform our aggregate calculations on let's go and get rid of that because
+
+00:04:24.540 --> 00:04:30.650
+we will not be using that anymore I just wanted to demonstrate it really quickly so before we were looking at gender and
+
+00:04:30.660 --> 00:04:36.650
+average age and we're also grouping on the gender we can perform other aggregate functions as well let's take a
+
+00:04:36.660 --> 00:04:43.010
+look at some of those we could look at the max age as well the max is going to
+
+00:04:43.020 --> 00:04:50.990
+show us the highest value within each of those groupings so we have a male and female the max age for those for the
+
+00:04:51.000 --> 00:04:58.010
+male is 61 and the highest age for the female is 46. we did the exact same thing exactly you could say Min or the
+
+00:04:58.020 --> 00:05:05.930
+exact opposite thing we can say the minimum age so it's going to be the lowest for both the male and the female go and run this
+
+00:05:05.940 --> 00:05:14.689
+now we have female and male and the minimum age is 29 and 34. and there is one last one that I want to show you which is count
+
+00:05:14.699 --> 00:05:23.629
+we're going to do count now count is going to count the actual rows within this age column so if we run this
+
+00:05:23.639 --> 00:05:31.129
+you'll see that we have four females per count and we have seven males it's just telling us a count of how many values is
+
+00:05:31.139 --> 00:05:38.570
+in this column when we're actually grouping on the gender so that's how we can use Group by to actually roll up and
+
+00:05:38.580 --> 00:05:46.969
+group all of these similar values within a column or columns and perform our aggregate functions on them now let's come down here
+
+00:05:46.979 --> 00:05:54.710
+and what we're going to take a look at is order by so I'm going to say order by now let's actually pull in this
+
+00:05:54.720 --> 00:06:02.450
+demographics table right here I'm just going to say select everything
+
+00:06:02.460 --> 00:06:09.590
+and run this really quickly after we got a semicolon so order by order by is going to
+
+00:06:09.600 --> 00:06:17.990
+actually sort the result set in either ascending or descending order let's take a look at how this works at the very end
+
+00:06:18.000 --> 00:06:26.210
+we could say order by and we could order by the first underscore name so we're going to take this column we're going to
+
+00:06:26.220 --> 00:06:32.870
+order all of our rows based off of this one column let's go ahead and run this so it's going to do it based off
+
+00:06:32.880 --> 00:06:41.029
+ascending orange means smallest to largest now this is a text column or a character column so we do it A to Z so
+
+00:06:41.039 --> 00:06:49.969
+Andy and April all the way down to Tom Now by default this is in ASC order ascending order and if we run this it's
+
+00:06:49.979 --> 00:06:57.129
+going to be the exact same output but we can change this to do it the opposite highest to lowest or Z to A by doing
+
+00:06:57.139 --> 00:07:05.150
+descending so now if we run this you'll see that goes Tom all the way down to Andy now let's take a look at
+
+00:07:05.160 --> 00:07:12.830
+ordering on something like gender and age because we can do both at the same time so let's order by the gender first
+
+00:07:12.840 --> 00:07:19.790
+let's go ahead and run this and you'll see that all the females are grouped together and then all the males
+
+00:07:19.800 --> 00:07:25.790
+are grouped together because that's just the order in which it is but we can do an additional column we could also do it
+
+00:07:25.800 --> 00:07:32.450
+based off of the age let's go ahead and run this so now within the female since that came
+
+00:07:32.460 --> 00:07:40.490
+first in our order by we're ordering by the gender and then we're also ordering by the age after we've ordered by the
+
+00:07:40.500 --> 00:07:49.370
+gender so now it's 29 all the way up to 46 then 34 for males all the way up to 61. now we can change this just for the
+
+00:07:49.380 --> 00:07:56.510
+age let's say we want to do age descending so gender will stay the same in ascending order and now age will be
+
+00:07:56.520 --> 00:08:04.370
+in descending order let's go ahead and run this now female and male stay the same but now it starts at the highest down to the
+
+00:08:04.380 --> 00:08:11.150
+lowest now this is something that I would absolutely do in real life except sometimes you can make mistakes and
+
+00:08:11.160 --> 00:08:18.350
+sometimes you do the wrong column first let's do age and then we'll do gender now if we run this
+
+00:08:18.360 --> 00:08:25.070
+the gender is not going to be used at all and this is because there are no unique values that are going to be on
+
+00:08:25.080 --> 00:08:32.630
+the same row so notice all these values are completely unique so the gender never is actually used to order anything
+
+00:08:32.640 --> 00:08:39.050
+on because if there were things like 34 34 34 34 these would be ordered based
+
+00:08:39.060 --> 00:08:45.710
+off of the gender but since there's no unique Fields this is really pretty useless that's why the order of the
+
+00:08:45.720 --> 00:08:51.230
+order by or the columns that you place in the order by are actually quite important now the last thing that I want
+
+00:08:51.240 --> 00:08:58.790
+to show you and I'll just go back to gender and age is that you don't actually have to use the column names we
+
+00:08:58.800 --> 00:09:06.350
+can use the column positions now I will preface this by saying I don't recommend doing this but I sometimes do it in
+
+00:09:06.360 --> 00:09:12.230
+shorthand for just a quick query if I know the column position and I don't want to write out the whole name
+
+00:09:12.240 --> 00:09:20.690
+sometimes I do it although it's not best practice but let's take a look at it so gender is the one two three four fifth
+
+00:09:20.700 --> 00:09:29.210
+column I'm going to place this with five and age is the one two three four column so these are the positions of the fields
+
+00:09:29.220 --> 00:09:36.769
+but not the names of them if we run it we're gonna get the exact same output because these represent these columns
+
+00:09:36.779 --> 00:09:44.930
+appropriately but again I just don't recommend it it's kind of a slippery slope that I've fallen down myself uh
+
+00:09:44.940 --> 00:09:50.990
+many times and when you get to more advanced SQL and you're creating things like stroke procedures and triggers and
+
+00:09:51.000 --> 00:09:57.949
+all these things this can actually cause a lot of issues if you were to add any columns or remove any columns then you'd
+
+00:09:57.959 --> 00:10:05.509
+be ordering by the wrong column because let's say this last name got removed we didn't want it for some reason then the
+
+00:10:05.519 --> 00:10:11.210
+gender is one two three four now we're ordering on the wrong column and that
+
+00:10:11.220 --> 00:10:18.590
+would be a big mistake so just by best practice it is better to do gender
+
+00:10:18.600 --> 00:10:25.610
+um age but I just wanted to show you that in case you want to be like me and kind of go down the wrong path so that
+
+00:10:25.620 --> 00:10:31.190
+is everything we're going to take a look at with Group by and order by in the next lesson we're going to be taking a
+
+00:10:31.200 --> 00:10:34.910
+look at how loving versus where
+
+00:10:34.920 --> 00:10:45.890
+[Music]

@@ -572,6 +572,40 @@ class LMSRegressionTest(unittest.TestCase):
             self.assertEqual(wb["event_status"], "past")
             self.assertIsNone(wb["seatsLeft"])
 
+    def test_tc34_invalid_quiz_and_unenrolled_quiz_never_creates_enrollment(self):
+        self.assertEqual(self.get("/quizzes/999999").status_code, 404)
+        self.assertEqual(self.get(f"/quizzes/{self.ids['paid_quiz']}").status_code, 403)
+        self.assertEqual(self.get(f"/quizzes/{self.ids['quiz']}").status_code, 200)
+        with self.sessions() as db:
+            self.assertEqual(db.scalar(select(func.count(Enrollment.id)).where(Enrollment.user_id == self.student_id)), 0)
+
+    def test_mysql_subtitles_seeded_with_matching_en_vi_timestamps(self):
+        from app.qa_catalog_migration import migrate
+        with self.sessions.begin() as db:
+            teacher = db.get(User, self.ids["teacher"])
+            my_course = Course(
+                title="MySQL từ thiết kế bảng đến truy vấn", slug="youtube-mysql-truy-van",
+                instructor=teacher, price=0, original_price=0, is_free=True,
+            )
+            mod = CourseModule(course=my_course, title="SQL", week_number=1)
+            les = Lesson(module=mod, lesson_order=1, title="Select Statement in MySQL",
+                         lesson_type=LessonType.VIDEO, duration_seconds=660)
+            asset = VideoAsset(lesson=les, file_path="./storage/videos/youtube-HYD8KjPB9F8-720p.mp4", duration_seconds=660)
+            db.add(asset)
+            db.flush()
+            les_id, asset_id = les.id, asset.id
+
+        with self.sessions.begin() as db:
+            migrate(db, apply=True)
+
+        detail = self.get(f"/videos/lessons/{les_id}")
+        self.assertEqual(detail.status_code, 200)
+        transcripts = detail.json()["transcripts"]
+        self.assertEqual(len(transcripts), 96)
+        self.assertTrue(all(t.get("text_en") and t.get("text_vi") and t.get("end_en") == t.get("end_vi") for t in transcripts))
+        self.assertEqual(self.get(f"/videos/{asset_id}/subtitles/en").status_code, 200)
+        self.assertEqual(self.get(f"/videos/{asset_id}/subtitles/vi").status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

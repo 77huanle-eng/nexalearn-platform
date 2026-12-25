@@ -521,7 +521,7 @@ main();`,
 
 export default function CodeSandboxPage() {
   const { t, currentLanguage, normalizeProblem, normalizeProblems } = useTranslation();
-  const { addToast, user, activityStreak, learningStreakDays } = useAppStore();
+  const { addToast, user, activityStreak, learningStreakDays, openAuthModal } = useAppStore();
   const rawStreak =
     typeof activityStreak === 'object' ? activityStreak?.current_streak : activityStreak;
   const displayStreak = Number(rawStreak ?? learningStreakDays ?? user?.learning_streak ?? 0) || 0;
@@ -1321,6 +1321,35 @@ export default function CodeSandboxPage() {
           ]
           : [];
 
+    // 2. KIỂM TRA ĐĂNG NHẬP TRƯỚC KHI GỌI SANDBOX BACKEND
+    const hasSessionToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('access_token'));
+    if (!user || !hasSessionToken) {
+      setRunning(false);
+      setActiveConsoleTab('output');
+      const authMsg = 'Vui lòng đăng nhập tài khoản học viên để chạy thử hoặc nộp bài trên Sandbox.';
+      setJudgeResult({
+        verdictCode: 'AUTH_REQUIRED',
+        verdictLabel: 'Yêu cầu đăng nhập (HTTP 401)',
+        status: 'Chưa đăng nhập',
+        isError: true,
+        passedTests: 0,
+        totalTests: rawTestCases.length,
+        testCases: [],
+        stdout: '',
+        stderr: authMsg,
+        rootCause: 'Phiên đăng nhập chưa có hoặc đã hết hạn.',
+        aiSuggestion: 'Nhấn Đăng nhập để thực thi mã nguồn và lưu kết quả chấm bài.',
+      });
+      addToast({
+        type: 'warning',
+        title: 'Yêu cầu đăng nhập',
+        message: authMsg,
+        duration: 4000,
+      });
+      openAuthModal?.('login');
+      return;
+    }
+
     try {
       const response = isSubmit
         ? await sandboxApi.submit({
@@ -1535,12 +1564,41 @@ export default function CodeSandboxPage() {
         });
       }
     } catch (err) {
+      const status = err?.response?.status;
       const errMsg = parseFastAPIError(err);
       setActiveConsoleTab('output');
+
+      let verdictCode = 'NETWORK_ERROR';
+      let verdictLabel = 'Không thể kết nối máy chủ chấm bài';
+      let statusText = 'Lỗi kết nối Sandbox';
+      let suggestion = 'Vui lòng kiểm tra kết nối backend FastAPI (/api/v1/sandbox/execute) rồi thử lại.';
+
+      if (status === 401) {
+        verdictCode = 'AUTH_REQUIRED';
+        verdictLabel = 'Yêu cầu đăng nhập (HTTP 401)';
+        statusText = 'Chưa đăng nhập';
+        suggestion = 'Phiên đăng nhập đã hết hạn hoặc chưa đăng nhập. Vui lòng đăng nhập lại rồi thử chạy mã.';
+        openAuthModal?.('login');
+      } else if (status === 403) {
+        verdictCode = 'FORBIDDEN';
+        verdictLabel = 'Không có quyền thực hiện (HTTP 403)';
+        statusText = 'Từ chối quyền truy cập (403)';
+        suggestion = 'Tài khoản hiện tại không có quyền thực hiện thao tác này.';
+      } else if (status === 502 || status === 503 || status === 504) {
+        verdictCode = 'UNAVAILABLE';
+        verdictLabel = `Dịch vụ Sandbox tạm ngừng (HTTP ${status})`;
+        statusText = `Máy chủ tạm gián đoạn (${status})`;
+        suggestion = 'Trình chạy mã cô lập phía máy chủ đang tạm ngừng hoặc bảo trì. Vui lòng thử lại sau.';
+      } else if (status && status >= 400) {
+        verdictCode = 'ERROR';
+        verdictLabel = `Lỗi yêu cầu Sandbox (HTTP ${status})`;
+        statusText = `Lỗi HTTP ${status}`;
+      }
+
       setJudgeResult({
-        verdictCode: 'ERROR',
-        verdictLabel: 'Không thể kết nối máy chủ chấm bài',
-        status: 'Lỗi kết nối Sandbox',
+        verdictCode,
+        verdictLabel,
+        status: statusText,
         isError: true,
         errorLine: 1,
         passedTests: 0,
@@ -1549,12 +1607,12 @@ export default function CodeSandboxPage() {
         stdout: '',
         stderr: errMsg,
         rootCause: errMsg,
-        aiSuggestion: 'Vui lòng kiểm tra kết nối backend FastAPI (/api/v1/sandbox/execute) rồi thử lại.',
+        aiSuggestion: suggestion,
       });
 
       addToast({
-        type: 'error',
-        title: 'Lỗi hệ thống chấm bài (Sandbox)',
+        type: status === 401 ? 'warning' : 'error',
+        title: verdictLabel,
         message: errMsg,
         duration: 4500,
       });

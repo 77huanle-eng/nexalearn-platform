@@ -1,0 +1,289 @@
+WEBVTT
+
+00:00:00.100 --> 00:00:06.990
+Hello everyone. In this lesson, we will learn about the select statement in MySQL. The select statement is used to work with columns
+
+00:00:07.015 --> 00:00:14.731
+and specify which columns you want to see in the result. The first thing we need to do is open an editor tab or window.
+
+00:00:14.731 --> 00:00:21.984
+So let's go over here to the left, create a new tab, and I'll zoom in a little bit .
+
+00:00:21.984 --> 00:00:29.989
+Now we need to select the table itself from which we will make a query. If you remember from the first lesson, when we were
+
+00:00:30.026 --> 00:00:34.984
+setting everything up, we right-clicked and chose select rows limit 1000.
+
+00:00:34.984 --> 00:00:43.279
+We won't do that . We will write the request manually. So to select this table, the employee demographics table, we
+
+00:00:43.313 --> 00:00:50.414
+need to select everything. That's what the asterisk means. The asterisk means everything. All tables, all rows.
+
+00:00:50.414 --> 00:00:58.382
+Now, we have a limitation here. We have a limit of 1000 lines. So, if we had a table with 50,000 rows, this limiter would be a
+
+00:00:58.415 --> 00:01:01.912
+problem. It would still limit the sample to 1000 rows.
+
+00:01:01.912 --> 00:01:08.156
+We would have to change that to 2,000, 5,000, or even 50,000 if we wanted to see everything.
+
+00:01:08.156 --> 00:01:15.383
+If we had, say, a million rows, we would need to select the unlimited option, and then we would get a million rows. The reason
+
+00:01:15.411 --> 00:01:22.292
+this is done is mostly to reduce request processing time. If you have a million rows, it will take a long time for the
+
+00:01:22.321 --> 00:01:23.474
+output results to appear.
+
+00:01:23.474 --> 00:01:28.803
+So, let's come back here. The next thing we need to do is say "select all".
+
+00:01:28.803 --> 00:01:36.905
+And now we need to specify where we are choosing it from. So we'll go down below and write from. Now we need to specify
+
+00:01:36.938 --> 00:01:45.538
+the table. We will write employee demographics. And at the end we need a semicolon . So, why do
+
+00:01:45.572 --> 00:01:54.458
+we need a semicolon ? This will tell MySQL that this is the end of the query. So if we write another one below, which we
+
+00:01:54.491 --> 00:02:02.462
+will do in a moment, the program will be able to distinguish between these two queries. We'll run this code using this run button instead of
+
+00:02:02.496 --> 00:02:10.227
+the other one. And here is our entire table in front of us. So, we managed to get our table. Now there is one point that could be wrong
+
+00:02:10.256 --> 00:02:18.606
+depending on what you are using this for. But we didn't specify the actual database before that. We
+
+00:02:18.644 --> 00:02:26.495
+only specified the table. And that works quite well, because if you look here on the left, we have parks and recreation. It is black
+
+00:02:26.530 --> 00:02:33.779
+. It is in bold . This means that we are accessing this particular database. But what happens if we go down here to the
+
+00:02:33.807 --> 00:02:35.841
+CIS database and double- click on it.
+
+00:02:35.841 --> 00:02:43.639
+This database is now selected. So now when we select this table, we are trying to select it from the CIS database.
+
+00:02:43.639 --> 00:02:52.292
+Let's try to do this. If you noticed, we don't have any results. Let's go over here and take a look. It
+
+00:02:52.353 --> 00:03:00.760
+says here that the table cis.employee_demographics does not exist. So, the system assumes that we have allocated the
+
+00:03:00.797 --> 00:03:09.689
+CIS database. This means that we are trying to pull data from this database. Now we can leave it selected and still select the correct
+
+00:03:09.733 --> 00:03:17.882
+database by specifying parks_and_recreation and let me spell that correctly. Point. So
+
+00:03:17.882 --> 00:03:23.222
+now we select everything from parks and recreation employee demographics.
+
+00:03:23.222 --> 00:03:31.162
+If we run this, we will get the correct output. This is just something to consider, especially when you are working with a large number of
+
+00:03:31.193 --> 00:03:38.220
+databases and tables. It is usually best practice to specify the database before the table name.
+
+00:03:38.220 --> 00:03:44.750
+Although during this lesson we probably won't do this every time since we will only be using this parks and
+
+00:03:44.779 --> 00:03:53.396
+recreation database. Let's double- click on it. So it's highlighted again, let's select all of it . Let's copy all of this. We'll
+
+00:03:53.431 --> 00:04:02.331
+go down a little. So far we have chosen everything in a row, but this is not necessary. We can actually select just one column if we want
+
+00:04:02.331 --> 00:04:08.774
+. For example, if we remove the asterisk and type first name, we will select the first
+
+00:04:08.811 --> 00:04:11.568
+name column from this table.
+
+00:04:11.568 --> 00:04:19.360
+If we select this query and click the execute button with the letter I. Now we will get
+
+00:04:19.393 --> 00:04:27.143
+only all the names as a result. And we can add much more. Let's look at all this data. We can separate multiple
+
+00:04:27.177 --> 00:04:36.086
+columns with a comma. So, we can specify first name, last name, and then birth date. Now we have three
+
+00:04:36.124 --> 00:04:37.283
+separate columns.
+
+00:04:37.283 --> 00:04:38.822
+Let's get this going.
+
+00:04:38.822 --> 00:04:46.778
+And now we have first name, last name, and birth date in the results. Now the way we just wrote it is on one line. And this is perfectly
+
+00:04:46.811 --> 00:04:53.231
+acceptable, as MySQL will read it just as if we did it in a different format, as long as this order is followed
+
+00:04:53.265 --> 00:04:59.961
+. But sometimes you'll see it like this, where select, first name, last name, date of birth—all
+
+00:04:59.998 --> 00:05:02.735
+on different lines.
+
+00:05:02.735 --> 00:05:09.174
+There are many different use cases or reasons for this, but it's usually easier to read this way.
+
+00:05:09.174 --> 00:05:16.506
+Also, if you are performing any functions or calculations in the select statement, it is easier to separate them on a separate line.
+
+00:05:16.506 --> 00:05:23.913
+Again, we won't always do this, but sometimes it helps if you do. It just makes it easier to visualize.
+
+00:05:23.913 --> 00:05:31.439
+For example, if we add age, then let's add age here. Let's get this going. Let's say we're doing a calculation where we want to
+
+00:05:31.473 --> 00:05:38.831
+add, you know, 10 years to their age . So we'll say age and actually create a new row for that or a new column.
+
+00:05:38.831 --> 00:05:47.359
+We'll do age + 10. So now we can easily see that we're adding 10 here. And that's another thing you can do in a select statement,
+
+00:05:47.391 --> 00:05:55.457
+like a calculation. So if we go up here and run this, we'll now have an age column, but we'll also have an "
+
+00:05:55.457 --> 00:06:02.399
+age + 10" column, where it just adds 10 to the age. And we can at least visualize and see this very easily when we do these
+
+00:06:02.429 --> 00:06:10.893
+calculations. Now, what's really important to know about any type of calculation, any math in MySQL, is that it follows the rules of
+
+00:06:10.930 --> 00:06:19.212
+PEMDAS. So PEMDAS is written like this. It's P-E-M-D-A-S. What I just did here with this pound sign or
+
+00:06:19.245 --> 00:06:21.545
+hashtag is create a comment.
+
+00:06:21.545 --> 00:06:29.349
+So this code won't actually be executed, it's just for notes or to see something in the editor window. I'll get back to the comments in
+
+00:06:29.382 --> 00:06:36.810
+a second, but I just wanted to explain what this is . So, PEMDAS is the order of operations for arithmetic or
+
+00:06:36.850 --> 00:06:44.846
+mathematics in MySQL. This stands for parentheses, exponentiation , multiplication, division, addition, and
+
+00:06:44.881 --> 00:06:53.110
+subtraction. So this is the order in which these calculations will be performed in the execution engine that MySQL has. So if I
+
+00:06:53.148 --> 00:07:01.307
+do age + 10, and we take all of that in parentheses, and then we come here and add multiply by 10 . So we do + 10 here, and then
+
+00:07:01.344 --> 00:07:06.192
+multiply by 10 here. What will actually happen is that he will say "age + 10".
+
+00:07:06.192 --> 00:07:14.886
+So, 44 ​​+ 10 = 54. Next, we multiply the time by 10. The parentheses are executed first because they come first in
+
+00:07:14.919 --> 00:07:16.827
+this order. Brackets.
+
+00:07:16.827 --> 00:07:23.568
+Multiplication comes next, because that's the next step. And then everything else, if we, you know, added 10, we could get it
+
+00:07:23.606 --> 00:07:30.855
+running. And you will notice that the logic still holds. 10 was simply added at the very end to all of these results.
+
+00:07:30.888 --> 00:07:38.544
+Now let's go back up here . Let's select everything again from this table. Let's open this table up so we can see it better, and let
+
+00:07:38.582 --> 00:07:46.920
+'s go down, because the last thing I want to show you is something called distinct. This is really very useful and you will
+
+00:07:46.955 --> 00:07:54.666
+use it often in MySQL. What distinct does is select only unique values within a column.
+
+00:07:54.666 --> 00:07:58.060
+Let's copy this employee demographics table.
+
+00:07:58.060 --> 00:08:06.275
+Let's move it here below. Let's write select and select first_name. So, now we
+
+00:08:06.312 --> 00:08:14.405
+just choose a name. Let's go down here. That's it. Now we select only the name from
+
+00:08:14.438 --> 00:08:18.039
+this column. These are all unique values.
+
+00:08:18.039 --> 00:08:25.470
+So if we come here and type distinct, nothing will happen to this table because all these values ​​are unique. Let's get
+
+00:08:25.507 --> 00:08:34.449
+this going. As you can see, the result looks exactly the same. But what if we did it for something like sex? So, let's come
+
+00:08:34.480 --> 00:08:37.298
+here. Let's choose gender. Let's run this.
+
+00:08:37.298 --> 00:08:42.228
+Continues to scroll down. I don't know why it does that. But now we have men and women.
+
+00:08:42.228 --> 00:08:49.753
+Now, these values ​​are not all unique. We have a woman, a woman, a woman and a woman. And the rest are men. So there are only two unique
+
+00:08:49.786 --> 00:08:58.156
+values ​​here. So if we come here and write distinct gender, the result should be only two values: masculine and feminine. Let's get
+
+00:08:58.192 --> 00:09:07.188
+this going. Now our result only has male and female gender. This works great with a single column. But what happens if we have two columns?
+
+00:09:07.188 --> 00:09:15.153
+Let's choose first_name, gender. Let's run this. Now the combination of
+
+00:09:15.188 --> 00:09:19.211
+name and gender is no longer unique.
+
+00:09:19.211 --> 00:09:25.273
+Now Leslie and female gender are grouped together, and it selects unique values ​​from both of these columns.
+
+00:09:25.273 --> 00:09:33.240
+So when we work with gender only, it only looks at this one column for both genders. Therefore, it reduces the result to two unique
+
+00:09:33.270 --> 00:09:41.244
+values. But since we add a name, all of these values ​​become unique. Therefore, the combination of name and gender will always be
+
+00:09:41.278 --> 00:09:49.245
+unique. The last thing I want to show you in this lesson is n't really about the select statement, but I want to keep this code.
+
+00:09:49.245 --> 00:09:57.819
+Let's say we want to update or upload this to GitHub , or save and send it to someone. We can do it. We can save it by clicking this
+
+00:09:57.842 --> 00:09:58.847
+save button right here.
+
+00:09:58.847 --> 00:10:05.875
+I'm going to press on it. And now we are in our MySQL Beginners Series folder. I'll just keep it. And I can name the file whatever I
+
+00:10:05.907 --> 00:10:14.035
+want. So I'll call it "a two-point tutorial on the select statement." Now when I save this, you'll notice that the title at
+
+00:10:14.069 --> 00:10:21.913
+the top has changed to " two select statement tutorials." Let's get out of here. I'll open this, and now I'll go here to the
+
+00:10:21.949 --> 00:10:29.067
+select statement tutorial. I will open it. And now I have our code back , exactly as it was written before. I just wanted to
+
+00:10:29.090 --> 00:10:34.982
+show you this in case you want to save your code as you go through this series, as that's usually what I do when I'm working with
+
+00:10:35.004 --> 00:10:38.980
+this or learning things like that. I like to save my code as I learn.
+
+00:10:38.980 --> 00:10:45.851
+So, with that in mind, this concludes our discussion of the select operator. In the next lesson, we will learn the where operator, which we
+
+00:10:45.879 --> 00:10:48.469
+can use to filter our data.

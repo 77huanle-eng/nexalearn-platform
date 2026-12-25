@@ -150,10 +150,10 @@ def get_lesson_video_detail(
         try:
             for cue in webvtt.read(path):
                 start = cue.start_in_seconds
-                seconds = start + cue.start_time.milliseconds / 1000
+                seconds = round(start + cue.start_time.milliseconds / 1000, 3)
                 timestamp = f"{start // 60:02d}:{start % 60:02d}"
                 segment = captions_by_time.setdefault(seconds, {"seconds": seconds, "time": timestamp})
-                segment[f"end_{language}"] = cue.end_in_seconds + cue.end_time.milliseconds / 1000
+                segment[f"end_{language}"] = round(cue.end_in_seconds + cue.end_time.milliseconds / 1000, 3)
                 segment[f"text_{language}"] = cue.text
                 segment.setdefault("text", cue.text)
         except (OSError, ValueError, webvtt.errors.WebVTTError):

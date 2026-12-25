@@ -1,0 +1,268 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.110
+Xin chào mọi người, trong bài học này chúng ta sẽ cùng tìm hiểu về GROUP BY và ORDER BY trong MySQL. Khi sử dụng
+
+00:00:06.120 --> 00:00:12.830
+mệnh đề GROUP BY trong MySQL, nó sẽ nhóm các dòng có cùng giá trị ở một cột được chỉ định hoặc
+
+00:00:12.840 --> 00:00:18.470
+nhiều cột mà bạn đang dùng để nhóm. Sau khi gom các dòng đó lại, ta có thể chạy các hàm tổng hợp (aggregate
+
+00:00:18.480 --> 00:00:26.290
+function) trên từng nhóm dòng đó. Hãy xem cách hoạt động cụ thể bằng cách sao chép truy vấn này xuống dưới
+
+00:00:26.300 --> 00:00:33.229
+và quay lại sửa một chút: hãy viết tên cột gender ngay tại đây. Bây giờ ta muốn
+
+00:00:33.239 --> 00:00:39.410
+gom nhóm theo cột gender nên ta sẽ viết thêm GROUP BY
+
+00:00:39.420 --> 00:00:47.569
+gender. Hãy chạy thử xem kết quả thu được là gì: ta có Male và Female.
+
+00:00:47.579 --> 00:00:55.250
+Ta cũng có thể ra kết quả tương tự nếu dùng SELECT DISTINCT gender FROM bảng này. Vậy GROUP BY làm được gì hơn
+
+00:00:55.260 --> 00:01:02.450
+khi không chọn DISTINCT? Thực chất nó cuộn (roll up) toàn bộ các dòng cùng giới tính lại thành các nhóm dòng đại diện, để sau đó
+
+00:01:02.460 --> 00:01:10.429
+khi chạy hàm tổng hợp như AVG, MIN, MAX, ta tính toán trên từng nhóm dòng đó thay vì toàn bộ bảng.
+
+00:01:10.439 --> 00:01:16.670
+Ta sẽ xem ngay sau đây. Điều gì xảy ra nếu trong bảng demographics ta có cột first_name,
+
+00:01:16.680 --> 00:01:24.890
+và tôi chọn SELECT first_name nhưng lại GROUP BY gender? Hãy thử chạy xem sao:
+
+00:01:24.900 --> 00:01:32.230
+nhìn xuống phần thông báo bên dưới, bạn sẽ thấy lỗi: cột trong SELECT không nằm trong GROUP BY và chứa
+
+00:01:32.240 --> 00:01:38.990
+cột chưa được tổng hợp. Điều này nghĩa là khi chọn một cột không dùng hàm tổng hợp (như
+
+00:01:39.000 --> 00:01:45.170
+AVG chẳng hạn) trong câu SELECT, thì cột đó bắt buộc phải có mặt trong mệnh đề
+
+00:01:45.180 --> 00:01:51.889
+GROUP BY — hai bên phải khớp nhau nếu không thực hiện hàm tổng hợp trên cột ấy.
+
+00:01:51.899 --> 00:02:00.590
+Chạy lại câu lệnh chuẩn (SELECT gender ... GROUP BY gender) và bây giờ nó hoạt động bình thường. Bây giờ chạy lại truy vấn lấy toàn bảng để
+
+00:02:00.600 --> 00:02:08.809
+quan sát lại dữ liệu. Giả sử ta muốn xem độ tuổi trung bình theo giới tính: ta sẽ chọn gender,
+
+00:02:08.819 --> 00:02:16.070
+đồng thời nhóm theo gender, nhưng thêm dấu phẩy và gọi hàm tính trung bình là AVG
+
+00:02:16.080 --> 00:02:22.850
+(viết tắt của Average), truyền cột age vào bên trong: AVG(age). Đây là một hàm tổng hợp nên
+
+00:02:22.860 --> 00:02:29.210
+không cần đưa age vào GROUP BY; ta chỉ cần nhóm theo gender rồi tính hàm tổng hợp
+
+00:02:29.220 --> 00:02:36.110
+trên từng nhóm dòng của mỗi giới tính. Hãy chạy thử và xem
+
+00:02:36.120 --> 00:02:44.150
+kết quả đầu ra: đối với nhóm Nam (Male), tuổi trung bình của các dòng được gom nhóm là khoảng 41,3
+
+00:02:44.160 --> 00:02:51.650
+và đối với Nữ (Female) là 38,5. Như vậy rất nhanh chóng bạn có thể thấy
+
+00:02:51.660 --> 00:02:58.070
+tuổi trung bình của nữ thấp hơn tuổi trung bình của nam. Ta sẽ tìm hiểu thêm hàm tổng hợp
+
+00:02:58.080 --> 00:03:06.949
+ngay sau đây. Hãy chuyển sang một bảng khác: xuống dưới chọn toàn bộ dữ liệu từ bảng employee_salary
+
+00:03:06.959 --> 00:03:14.809
+để xem trước dữ liệu. Bây giờ cột mà ta sẽ thực hiện
+
+00:03:14.819 --> 00:03:22.430
+gom nhóm là cột occupation (nghề nghiệp) này. Ở đây có nhiều giá trị khác nhau hơn cột gender (chỉ có 2 giá trị),
+
+00:03:22.440 --> 00:03:28.190
+nhưng vẫn có một vài nghề trùng nhau như Office Manager. Vì vậy lên trên
+
+00:03:28.200 --> 00:03:36.710
+ta chọn occupation và tất nhiên cũng cần GROUP BY occupation. Hãy chạy thử:
+
+00:03:36.720 --> 00:03:45.350
+bạn thấy Office Manager được gom thành một nhóm dòng duy nhất. Giả sử ta muốn nhóm thêm cả cột salary (lương):
+
+00:03:45.360 --> 00:03:51.830
+ta hoàn toàn có thể nhóm theo nhiều cột cùng lúc bằng cách viết thêm salary sau dấu phẩy.
+
+00:03:51.840 --> 00:03:58.610
+Lúc này ta nhóm theo cả occupation lẫn salary. Khi chạy lại, bạn sẽ thấy có tới hai dòng cho
+
+00:03:58.620 --> 00:04:05.509
+Office Manager — đó là vì mức lương của hai nhân viên Office Manager này khác nhau:
+
+00:04:05.519 --> 00:04:11.869
+một người 50.000 và một người 60.000. Tôi muốn minh họa rằng nếu cả hai đều là 50.000 thì sẽ chỉ có
+
+00:04:11.879 --> 00:04:18.170
+1 dòng Office Manager 50.000, nhưng vì hai mức lương khác nhau nên hệ thống tạo
+
+00:04:18.180 --> 00:04:24.530
+hai nhóm riêng biệt để tính toán tổng hợp cho từng mức. Giờ hãy bỏ salary đi vì
+
+00:04:24.540 --> 00:04:30.650
+ta không cần dùng ví dụ đó nữa, tôi chỉ minh họa nhanh thôi. Quay lại ví dụ xem gender và
+
+00:04:30.660 --> 00:04:36.650
+tuổi trung bình AVG(age) khi nhóm theo gender, ta có thể chạy thêm các hàm tổng hợp khác cùng lúc.
+
+00:04:36.660 --> 00:04:43.010
+Ví dụ ta xem thêm độ tuổi lớn nhất bằng hàm MAX(age) — MAX sẽ
+
+00:04:43.020 --> 00:04:50.990
+trả về giá trị lớn nhất trong từng nhóm. Với Nam và Nữ, tuổi cao nhất của
+
+00:04:51.000 --> 00:04:58.010
+Nam là 61 và tuổi cao nhất của Nữ là 46. Tương tự ta làm điều ngược lại với hàm MIN,
+
+00:04:58.020 --> 00:05:05.930
+tức độ tuổi nhỏ nhất MIN(age) cho cả Nam và Nữ. Hãy chạy thử:
+
+00:05:05.940 --> 00:05:14.689
+lúc này Female có tuổi nhỏ nhất là 29 và Male là 34. Còn một hàm cuối cùng tôi muốn giới thiệu là COUNT:
+
+00:05:14.699 --> 00:05:23.629
+hàm COUNT(age) sẽ đếm số lượng dòng thực tế trong cột age ở từng nhóm. Khi chạy câu lệnh này,
+
+00:05:23.639 --> 00:05:31.129
+bạn sẽ thấy có 4 nữ và 7 nam — nó cho ta biết số lượng giá trị đếm được
+
+00:05:31.139 --> 00:05:38.570
+trong cột đó khi đang nhóm theo gender. Như vậy ta có thể dùng GROUP BY để cuộn lại và
+
+00:05:38.580 --> 00:05:46.969
+gom các giá trị giống nhau trong một hoặc nhiều cột rồi chạy các hàm tổng hợp trên chúng. Bây giờ xuống phía dưới,
+
+00:05:46.979 --> 00:05:54.710
+phần tiếp theo chúng ta tìm hiểu là ORDER BY. Hãy kéo thử bảng
+
+00:05:54.720 --> 00:06:02.450
+demographics ra đây trước bằng câu lệnh SELECT *
+
+00:06:02.460 --> 00:06:09.590
+và chạy nhanh sau khi thêm dấu chấm phẩy. Mệnh đề ORDER BY dùng để
+
+00:06:09.600 --> 00:06:17.990
+sắp xếp tập kết quả theo thứ tự tăng dần hoặc giảm dần. Hãy xem cách dùng ở cuối câu lệnh:
+
+00:06:18.000 --> 00:06:26.210
+ta viết ORDER BY first_name — tức lấy cột first_name để
+
+00:06:26.220 --> 00:06:32.870
+sắp xếp toàn bộ các dòng dữ liệu dựa trên cột đó. Chạy thử: hệ thống mặc định sắp xếp tăng dần
+
+00:06:32.880 --> 00:06:41.029
+(từ nhỏ đến lớn). Với cột kiểu văn bản/ký tự, tăng dần nghĩa là từ A đến Z:
+
+00:06:41.039 --> 00:06:49.969
+từ Andy, April cho tới Tom. Mặc định ORDER BY dùng từ khóa ASC (tăng dần) nên nếu viết thêm ASC kết quả vẫn
+
+00:06:49.979 --> 00:06:57.129
+giống hệt. Nhưng ta có thể đảo ngược từ lớn xuống nhỏ hoặc từ Z về A bằng cách thêm từ khóa
+
+00:06:57.139 --> 00:07:05.150
+DESC (giảm dần). Khi chạy với DESC, danh sách đi ngược từ Tom xuống tới Andy. Bây giờ xem thử
+
+00:07:05.160 --> 00:07:12.830
+sắp xếp theo nhiều cột như gender và age cùng lúc. Ta đặt gender lên trước trong ORDER BY:
+
+00:07:12.840 --> 00:07:19.790
+khi chạy, toàn bộ Nữ (Female) được xếp lên trước rồi mới tới toàn bộ Nam (Male).
+
+00:07:19.800 --> 00:07:25.790
+Nhưng ta có thể thêm cột thứ hai: ví dụ sắp xếp thêm theo độ tuổi (gender, age).
+
+00:07:25.800 --> 00:07:32.450
+Hãy chạy thử: bên trong nhóm Nữ (vì gender đứng trước trong ORDER BY), dữ liệu tiếp tục được
+
+00:07:32.460 --> 00:07:40.490
+sắp xếp theo độ tuổi tăng dần từ 29 lên 46, rồi bên trong nhóm Nam cũng sắp xếp
+
+00:07:40.500 --> 00:07:49.370
+từ 34 lên 61. Ta cũng có thể đổi chiều riêng cho tuổi, chẳng hạn
+
+00:07:49.380 --> 00:07:56.510
+ORDER BY gender, age DESC — khi đó gender giữ nguyên tăng dần còn age xếp
+
+00:07:56.520 --> 00:08:04.370
+giảm dần từ cao xuống thấp. Khi chạy, Nữ vẫn đứng trước Nam nhưng tuổi xếp từ lớn nhất xuống nhỏ nhất.
+
+00:08:04.380 --> 00:08:11.150
+Tuy nhiên đôi khi trong thực tế có thể mắc lỗi nếu đặt sai thứ tự cột trong ORDER BY.
+
+00:08:11.160 --> 00:08:18.350
+Hãy thử đảo age lên trước rồi mới tới gender (ORDER BY age, gender). Khi chạy,
+
+00:08:18.360 --> 00:08:25.070
+cột gender gần như không phát huy tác dụng gì vì các giá trị tuổi không có giá trị trùng nhau ở đây
+
+00:08:25.080 --> 00:08:32.630
+Mọi độ tuổi đều khác nhau nên gender không bao giờ cần dùng để phân định thứ tự phụ.
+
+00:08:32.640 --> 00:08:39.050
+Chỉ khi có nhiều dòng trùng tuổi như 34, 34, 34 thì gender mới được dùng để sắp xếp tiếp theo.
+
+00:08:39.060 --> 00:08:45.710
+Do đó khi các giá trị ở cột đầu đã khác nhau hết thì cột thứ hai trở nên vô dụng — thứ tự các cột đặt trong ORDER BY rất quan trọng.
+
+00:08:45.720 --> 00:08:51.230
+Điều cuối cùng tôi muốn cho bạn xem (quay lại ORDER BY gender, age) là bạn không nhất thiết phải gõ tên cột:
+
+00:08:51.240 --> 00:08:58.790
+ta có thể dùng vị trí số thứ tự của cột. Tôi lưu ý trước là không khuyến khích cách này, nhưng thỉnh thoảng viết nhanh
+
+00:08:58.800 --> 00:09:06.350
+cho truy vấn ngắn nếu nhớ rõ số thứ tự cột thì đôi khi người ta vẫn dùng dù không phải cách chuẩn. Hãy xem thử:
+
+00:09:06.360 --> 00:09:12.230
+cột gender đứng ở vị trí số 5 (đếm 1, 2, 3, 4, 5) nên ta thay bằng số 5, còn age ở vị trí số 4.
+
+00:09:12.240 --> 00:09:20.690
+Đây là số thứ tự vị trí của các trường chứ không phải tên cột. Khi chạy ta thu được kết quả giống hệt
+
+00:09:20.700 --> 00:09:29.210
+vì các con số đại diện đúng các cột đó. Tuy nhiên một lần nữa tôi không khuyên dùng cách này vì dễ phát sinh sai sót về sau
+
+00:09:29.220 --> 00:09:36.769
+khi bạn viết SQL nâng cao hơn như Stored Procedure hoặc Trigger:
+
+00:09:36.779 --> 00:09:44.930
+nếu sau này bảng thêm hoặc xóa bớt một cột ở giữa (ví dụ cột last_name bị bỏ đi),
+
+00:09:44.940 --> 00:09:50.990
+lúc đó cột gender tụt xuống vị trí thứ 4 nên truy vấn dùng số 5 sẽ sắp xếp sai hoàn toàn sang cột khác.
+
+00:09:51.000 --> 00:09:57.949
+Đó sẽ là một lỗi nghiêm trọng. Vì vậy theo chuẩn thực hành tốt nhất, hãy luôn ghi rõ tên cột như
+
+00:09:57.959 --> 00:10:05.509
+ORDER BY gender, age; tôi chỉ giới thiệu để bạn biết cách nhận diện và tránh dùng nhầm.
+
+00:10:05.519 --> 00:10:11.210
+Như vậy là ta đã xem xong toàn bộ nội dung về GROUP BY và ORDER BY.
+
+00:10:11.220 --> 00:10:18.590
+Ở bài học tiếp theo, chúng ta sẽ tìm hiểu sự khác nhau giữa
+
+00:10:18.600 --> 00:10:25.610
+HAVING và WHERE.
+
+00:10:25.620 --> 00:10:31.190
+Hẹn gặp lại các bạn trong bài giảng kế tiếp.
+
+00:10:31.200 --> 00:10:34.910
+Cảm ơn các bạn đã theo dõi.
+
+00:10:34.920 --> 00:10:45.890
+[Âm nhạc kết thúc bài giảng]

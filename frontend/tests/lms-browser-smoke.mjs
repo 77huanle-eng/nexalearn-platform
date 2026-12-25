@@ -157,6 +157,15 @@ try {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
   });
+  await page.goto(new URL('/sandbox', base).href);
+  await page.getByText('P2053', { exact: true }).first().click();
+  const ethicsAck = page.getByRole('button', { name: /Tôi Đã Hiểu/i });
+  if (await ethicsAck.isVisible().catch(() => false)) {
+    await ethicsAck.click();
+  }
+  await page.getByRole('button', { name: /Chạy thử|Chạy Code/i }).first().click();
+  await page.getByText('Yêu cầu đăng nhập (HTTP 401)').first().waitFor();
+  assert.equal(await page.getByText('Không thể kết nối máy chủ chấm bài').count(), 0);
   await page.goto(new URL('/dashboard', base).href);
   await page.waitForURL((url) => url.pathname === '/auth');
 

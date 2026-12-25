@@ -522,6 +522,10 @@ export default function LearningWorkspace() {
     setSelectedTranscriptIndex(active);
   };
 
+  useEffect(() => {
+    syncTranscriptToTime(playbackPositionRef.current || 0);
+  }, [transcriptLang, videoData]);
+
   const seekYouTube = (seconds, autoplay = true) => {
     if (ytPlayerRef.current && typeof ytPlayerRef.current.seekTo === 'function') {
       try {
@@ -1759,6 +1763,7 @@ export default function LearningWorkspace() {
                 ref={videoRef}
                 src={videoSourceUrl}
                 onTimeUpdate={handleTimeUpdate}
+                onSeeked={handleTimeUpdate}
                 onLoadedMetadata={() => {
                   const media = videoRef.current;
                   const dur = media?.duration || videoData?.duration_seconds || 0;

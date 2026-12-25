@@ -1,0 +1,289 @@
+WEBVTT
+
+00:00:00.100 --> 00:00:06.990
+Xin chào mọi người. Trong bài học này, chúng ta sẽ tìm hiểu về câu lệnh SELECT trong MySQL. Câu lệnh SELECT dùng để làm việc với các cột
+
+00:00:07.015 --> 00:00:14.731
+và chỉ định những cột nào bạn muốn xem trong kết quả. Việc đầu tiên cần làm là mở một tab hoặc cửa sổ trình soạn thảo.
+
+00:00:14.731 --> 00:00:21.984
+Vậy hãy sang phía bên trái này, tạo một tab mới và tôi sẽ phóng to lên một chút.
+
+00:00:21.984 --> 00:00:29.989
+Bây giờ chúng ta cần chọn chính bảng dữ liệu mà ta sẽ viết câu truy vấn. Nếu bạn còn nhớ từ bài học đầu tiên khi thiết lập mọi thứ,
+
+00:00:30.026 --> 00:00:34.984
+chúng ta đã nhấp chuột phải và chọn Select Rows Limit 1000.
+
+00:00:34.984 --> 00:00:43.279
+Chúng ta sẽ không làm như vậy nữa mà sẽ tự viết câu truy vấn. Để chọn bảng employee_demographics này,
+
+00:00:43.313 --> 00:00:50.414
+chúng ta cần chọn mọi thứ. Đó là ý nghĩa của dấu hoa thị (*): tất cả bảng, tất cả các dòng.
+
+00:00:50.414 --> 00:00:58.382
+Hiện tại ở đây có một giới hạn là 1000 dòng. Vì vậy nếu bảng có 50.000 dòng, bộ giới hạn này sẽ gây
+
+00:00:58.415 --> 00:01:01.912
+bất tiện vì nó vẫn giới hạn mẫu kết quả ở 1000 dòng.
+
+00:01:01.912 --> 00:01:08.156
+Chúng ta sẽ phải đổi thành 2.000, 5.000 hoặc thậm chí 50.000 nếu muốn xem toàn bộ dữ liệu.
+
+00:01:08.156 --> 00:01:15.383
+Nếu bảng có khoảng một triệu dòng, ta cần chọn tùy chọn Không giới hạn (Unlimited) để lấy đủ một triệu dòng. Lý do
+
+00:01:15.411 --> 00:01:22.292
+làm như vậy chủ yếu là để giảm thời gian xử lý truy vấn. Nếu có một triệu dòng, kết quả đầu ra sẽ mất rất nhiều thời gian để
+
+00:01:22.321 --> 00:01:23.474
+hiển thị ra màn hình.
+
+00:01:23.474 --> 00:01:28.803
+Vậy hãy quay lại trình soạn thảo. Điều tiếp theo chúng ta cần viết là câu lệnh chọn tất cả (SELECT *).
+
+00:01:28.803 --> 00:01:36.905
+Và bây giờ ta cần chỉ định nguồn dữ liệu lấy từ đâu bằng cách xuống dòng viết FROM. Bây giờ ta cần chỉ định
+
+00:01:36.938 --> 00:01:45.538
+tên bảng: ta gõ employee_demographics và thêm dấu chấm phẩy (;) ở cuối. Vậy vì sao
+
+00:01:45.572 --> 00:01:54.458
+chúng ta cần dấu chấm phẩy? Điều này báo cho MySQL biết đây là điểm kết thúc của truy vấn, nên nếu viết thêm câu lệnh khác bên dưới
+
+00:01:54.491 --> 00:02:02.462
+(ta sẽ thử ngay sau đây), chương trình sẽ phân biệt được hai truy vấn. Ta chạy mã bằng nút thực thi này thay cho
+
+00:02:02.496 --> 00:02:10.227
+nút kia. Và đây là toàn bộ bảng dữ liệu trước mắt. Ta đã lấy được bảng thành công. Tuy nhiên có một điểm dễ sai
+
+00:02:10.256 --> 00:02:18.606
+tùy theo mục đích sử dụng của bạn: đó là chúng ta chưa chỉ định tên cơ sở dữ liệu ở phía trước, mà
+
+00:02:18.644 --> 00:02:26.495
+mới chỉ ghi tên bảng. Cách đó vẫn chạy tốt vì nhìn sang bên trái, parks_and_recreation đang hiển thị
+
+00:02:26.530 --> 00:02:33.779
+được bôi đen và in đậm. Điều này nghĩa là ta đang truy cập mặc định vào cơ sở dữ liệu này. Nhưng chuyện gì xảy ra nếu ta xuống
+
+00:02:33.807 --> 00:02:35.841
+cơ sở dữ liệu sys phía dưới và nhấp đúp chuột vào nó?
+
+00:02:35.841 --> 00:02:43.639
+Cơ sở dữ liệu này lúc này được chọn. Khi chọn bảng trên, hệ thống đang cố truy vấn nó từ bên trong cơ sở dữ liệu sys.
+
+00:02:43.639 --> 00:02:52.292
+Hãy thử chạy lệnh này xem. Như bạn thấy, ta không nhận được kết quả nào. Hãy sang bên phần kết quả để xem thông báo lỗi:
+
+00:02:52.353 --> 00:03:00.760
+nó báo bảng sys.employee_demographics không tồn tại. Hệ thống đang mặc định cơ sở dữ liệu sys được chọn.
+
+00:03:00.797 --> 00:03:09.689
+Nghĩa là ta đang kéo dữ liệu từ cơ sở dữ liệu này. Ta vẫn có thể giữ nó được chọn mà vẫn lấy đúng
+
+00:03:09.733 --> 00:03:17.882
+bảng dữ liệu bằng cách chỉ định parks_and_recreation (để tôi gõ đúng chính tả) rồi dấu chấm (.). Như vậy
+
+00:03:17.882 --> 00:03:23.222
+bây giờ ta chọn mọi thứ từ parks_and_recreation.employee_demographics.
+
+00:03:23.222 --> 00:03:31.162
+Khi chạy truy vấn này, ta thu được kết quả chính xác. Đây là lưu ý quan trọng khi bạn làm việc với lượng lớn
+
+00:03:31.193 --> 00:03:38.220
+cơ sở dữ liệu và bảng khác nhau. Thông thường, ghi rõ tên cơ sở dữ liệu trước tên bảng là thói quen tốt nhất.
+
+00:03:38.220 --> 00:03:44.750
+Mặc dù trong bài học này ta sẽ không làm vậy mỗi lần vì ta chỉ dùng duy nhất cơ sở dữ liệu parks_and_recreation
+
+00:03:44.779 --> 00:03:53.396
+này thôi. Hãy nhấp đúp vào nó để in đậm trở lại, sau đó chọn toàn bộ truy vấn này, sao chép tất cả và
+
+00:03:53.431 --> 00:04:02.331
+dán xuống phía dưới một chút. Từ nãy giờ ta lấy tất cả các cột trong dòng, nhưng không bắt buộc. Thực tế ta có thể chỉ chọn một cột nếu muốn.
+
+00:04:02.331 --> 00:04:08.774
+Ví dụ, nếu bỏ dấu hoa thị (*) và gõ first_name, ta sẽ chọn cột
+
+00:04:08.811 --> 00:04:11.568
+first_name từ bảng này.
+
+00:04:11.568 --> 00:04:19.360
+Nếu chọn câu truy vấn này và nhấn nút thực thi (có biểu tượng chữ I), bây giờ ta sẽ nhận
+
+00:04:19.393 --> 00:04:27.143
+chỉ toàn bộ danh sách tên trong kết quả. Và ta có thể thêm nhiều cột nữa bằng cách xem toàn bộ dữ liệu. Ta có thể tách nhiều
+
+00:04:27.177 --> 00:04:36.086
+cột bằng dấu phẩy (,). Vì vậy ta có thể chỉ định first_name, last_name, rồi birth_date. Lúc này ta có ba
+
+00:04:36.124 --> 00:04:37.283
+cột tách biệt nhau.
+
+00:04:37.283 --> 00:04:38.822
+Hãy cùng chạy thử câu lệnh này.
+
+00:04:38.822 --> 00:04:46.778
+Và bây giờ ta có first_name, last_name và birth_date trong kết quả. Cách viết trên một dòng vừa rồi hoàn toàn
+
+00:04:46.811 --> 00:04:53.231
+hợp lệ, MySQL sẽ đọc đúng như khi viết ở định dạng xuống dòng khác, miễn là tuân thủ đúng thứ tự
+
+00:04:53.265 --> 00:04:59.961
+cú pháp. Nhưng đôi khi bạn sẽ thấy cách viết như sau: SELECT, first_name, last_name, birth_date — tất cả
+
+00:04:59.998 --> 00:05:02.735
+được đặt trên từng dòng riêng biệt.
+
+00:05:02.735 --> 00:05:09.174
+Có nhiều lý do hoặc tình huống dùng cách viết này, nhưng thường là để dễ đọc mã hơn nhiều.
+
+00:05:09.174 --> 00:05:16.506
+Ngoài ra, nếu bạn thực hiện các hàm hoặc phép tính bên trong câu lệnh SELECT, việc tách từng dòng sẽ giúp dễ theo dõi hơn.
+
+00:05:16.506 --> 00:05:23.913
+Một lần nữa, không phải lúc nào cũng cần làm vậy, nhưng tách dòng rất có ích giúp bạn trực quan hóa dữ liệu.
+
+00:05:23.913 --> 00:05:31.439
+Ví dụ, nếu thêm cột age vào danh sách SELECT. Hãy cùng chạy thử. Giả sử ta thực hiện một phép tính muốn
+
+00:05:31.473 --> 00:05:38.831
+cộng thêm, chẳng hạn 10 năm vào tuổi của họ. Vì vậy ta viết age để tạo biểu thức mới.
+
+00:05:38.831 --> 00:05:47.359
+Ta sẽ viết age + 10. Lúc này dễ dàng thấy ta đang cộng thêm 10 ở đây — đó cũng là một điều bạn làm được trong SELECT,
+
+00:05:47.391 --> 00:05:55.457
+như một phép tính. Khi lên nút thực thi và chạy, kết quả vừa có cột age, vừa có thêm một cột
+
+00:05:55.457 --> 00:06:02.399
+'age + 10', nơi giá trị được cộng thêm 10 đơn vị. Nhờ đó ta rất dễ hình dung và quan sát khi viết những
+
+00:06:02.429 --> 00:06:10.893
+phép tính này. Bây giờ điều cực kỳ quan trọng cần nắm về mọi phép toán trong MySQL là nó tuân theo quy tắc
+
+00:06:10.930 --> 00:06:19.212
+PEMDAS. Từ PEMDAS viết là P-E-M-D-A-S. Dấu thăng (#) tôi vừa gõ
+
+00:06:19.245 --> 00:06:21.545
+dùng để tạo chú thích (comment).
+
+00:06:21.545 --> 00:06:29.349
+Vì vậy dòng mã này sẽ không được thực thi, nó chỉ để ghi chú trong cửa sổ trình soạn thảo. Tôi sẽ quay lại phần comment sau
+
+00:06:29.382 --> 00:06:36.810
+chỉ muốn giải thích nhanh ký hiệu này. PEMDAS là thứ tự thực hiện các phép toán số học
+
+00:06:36.850 --> 00:06:44.846
+trong MySQL: Dấu ngoặc (Parentheses), Lũy thừa (Exponentiation), Nhân (Multiplication), Chia (Division), Cộng (Addition) và
+
+00:06:44.881 --> 00:06:53.110
+Trừ (Subtraction). Đây là thứ tự bộ thực thi MySQL dùng để tính toán. Vì vậy nếu tôi
+
+00:06:53.148 --> 00:07:01.307
+viết age + 10, đặt tất cả trong ngoặc đơn, rồi thêm phần cộng 10 và nhân 10 ở đây:
+
+00:07:01.344 --> 00:07:06.192
+thực tế phép toán xảy ra là nó tính (age + 10) trước.
+
+00:07:06.192 --> 00:07:14.886
+Ví dụ 44 + 10 = 54. Tiếp theo mới nhân giá trị với 10. Dấu ngoặc được thực hiện trước tiên vì nó đứng đầu
+
+00:07:14.919 --> 00:07:16.827
+trong thứ tự này.
+
+00:07:16.827 --> 00:07:23.568
+Phép nhân thực hiện kế tiếp vì là bước tiếp theo. Và mọi phần còn lại như cộng 10 cuối cùng sẽ chạy sau,
+
+00:07:23.606 --> 00:07:30.855
+và bạn sẽ thấy logic vẫn giữ nguyên: số 10 được cộng vào cuối cùng cho toàn bộ kết quả.
+
+00:07:30.888 --> 00:07:38.544
+Bây giờ hãy quay lại lên trên. Chọn lại toàn bộ từ bảng này, mở bảng lớn ra cho dễ quan sát, rồi kéo
+
+00:07:38.582 --> 00:07:46.920
+xuống dưới, vì điều cuối cùng tôi muốn giới thiệu là từ khóa DISTINCT. Từ khóa này rất hữu ích và bạn sẽ
+
+00:07:46.955 --> 00:07:54.666
+dùng nó thường xuyên trong MySQL. DISTINCT dùng để chỉ chọn các giá trị duy nhất (không trùng lặp) trong một cột.
+
+00:07:54.666 --> 00:07:58.060
+Hãy sao chép phần truy vấn bảng employee_demographics này.
+
+00:07:58.060 --> 00:08:06.275
+Dán xuống bên dưới, gõ SELECT và chọn cột first_name. Lúc này ta
+
+00:08:06.312 --> 00:08:14.405
+chỉ chọn mỗi cột tên từ cột này. Tất cả các tên đều là giá trị duy nhất.
+
+00:08:14.438 --> 00:08:18.039
+Vì vậy nếu thêm DISTINCT ở đây, bảng kết quả không thay đổi gì vì mọi giá trị đã duy nhất sẵn.
+
+00:08:18.039 --> 00:08:25.470
+Hãy chạy thử: như bạn thấy kết quả trông giống hệt. Nhưng chuyện gì xảy ra nếu ta dùng cho cột giới tính?
+
+00:08:25.507 --> 00:08:34.449
+Hãy chọn cột gender rồi chạy câu truy vấn này.
+
+00:08:34.480 --> 00:08:37.298
+Cuộn bảng xuống một chút: giờ ta thấy danh sách các giá trị Nam và Nữ.
+
+00:08:37.298 --> 00:08:42.228
+Các giá trị này không phải tất cả đều duy nhất — ta có nhiều dòng Female lặp lại và phần còn lại là Male. Thực tế chỉ có hai giá trị
+
+00:08:42.228 --> 00:08:49.753
+duy nhất ở đây. Khi gõ SELECT DISTINCT gender, kết quả sẽ chỉ còn đúng hai giá trị: Male và Female.
+
+00:08:49.786 --> 00:08:58.156
+Hãy chạy thử: kết quả lúc này chỉ còn Male và Female. Cách này hoạt động tuyệt vời với 1 cột, nhưng nếu dùng cho 2 cột thì sao?
+
+00:08:58.192 --> 00:09:07.188
+Hãy chọn SELECT DISTINCT first_name, gender và chạy thử. Lúc này tổ hợp giữa
+
+00:09:07.188 --> 00:09:15.153
+first_name và gender không còn lặp giống nhau nữa.
+
+00:09:15.188 --> 00:09:19.211
+Cặp (Leslie, Female) được gom thành một tổ hợp, và DISTINCT chọn các cặp giá trị duy nhất từ cả hai cột.
+
+00:09:19.211 --> 00:09:25.273
+Khi chỉ dùng với gender, hệ thống chỉ xét một cột nên rút gọn còn đúng hai giá trị.
+
+00:09:25.273 --> 00:09:33.240
+Nhưng khi thêm cột first_name, tất cả các tên vốn đều khác nhau nên tổ hợp (first_name, gender) luôn trở thành
+
+00:09:33.270 --> 00:09:41.244
+duy nhất ở từng dòng.
+
+00:09:41.278 --> 00:09:49.245
+Điều cuối cùng tôi muốn hướng dẫn trong bài này thực ra không phải về lệnh SELECT, nhưng tôi muốn lưu đoạn code này lại.
+
+00:09:49.245 --> 00:09:57.819
+Giả sử bạn muốn lưu lại hoặc đẩy lên GitHub, hoặc gửi cho ai đó. Ta có thể lưu bằng cách bấm nút
+
+00:09:57.842 --> 00:09:58.847
+Lưu (Save) ngay tại đây.
+
+00:09:58.847 --> 00:10:05.875
+Tôi nhấn vào nút đó, chọn lưu trong thư mục MySQL Beginners Series và đặt tên bất kỳ cho tệp,
+
+00:10:05.907 --> 00:10:14.035
+chẳng hạn '2. Select Statement Tutorial'. Sau khi lưu, bạn sẽ thấy tiêu đề ở
+
+00:10:14.069 --> 00:10:21.913
+trên tab đổi thành tên file vừa đặt. Hãy đóng tab này đi rồi mở lại file
+
+00:10:21.949 --> 00:10:29.067
+Select Statement Tutorial. Ta có lại nguyên vẹn đoạn code đã viết lúc nãy. Tôi chỉ muốn hướng dẫn
+
+00:10:29.090 --> 00:10:34.982
+mẹo nhỏ này để bạn lưu lại code xuyên suốt chuỗi bài học, đó là cách tôi thường làm khi thực hành
+
+00:10:35.004 --> 00:10:38.980
+học SQL. Tôi thích lưu lại từng bài code đã học.
+
+00:10:38.980 --> 00:10:45.851
+Vậy là phần giới thiệu câu lệnh SELECT của chúng ta kết thúc tại đây. Ở bài tiếp theo, ta sẽ học câu lệnh WHERE để
+
+00:10:45.879 --> 00:10:48.469
+lọc dữ liệu theo điều kiện.
